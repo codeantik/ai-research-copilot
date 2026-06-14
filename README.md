@@ -1,79 +1,91 @@
 # AI Research Copilot
 
-An agentic research tool that takes a company and a free-form **objective**, runs a multi-step LangGraph workflow to produce a structured report, and provides a grounded follow-up chat interface.
+A production-grade, **objective-driven** AI research tool. Give it a company and a free-form goal — "evaluate as an acquisition target", "prepare for a partnership call", "assess as a vendor" — and it runs a multi-step LangGraph workflow that produces a structured briefing with real sources, plus a grounded follow-up chat interface. The objective isn't a label; it steers every LLM prompt so a partnership report and an acquisition report are materially different documents.
 
-## Features
+---
 
-- **Objective-driven research** — the objective (e.g. "evaluate as acquisition target", "assess as payments partner") shapes every LLM prompt and produces materially different plans and reports
-- **LangGraph workflow** with a quality-check loop and automatic revision
-- **SSE streaming** — real-time node-by-node progress delivered to the frontend
-- **Grounded chat** — follow-up Q&A is anchored to the persisted report; the model says so rather than fabricate when the answer isn't there
-- **Persistent sessions** — SQLite (default) or PostgreSQL via SQLAlchemy async
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Backend | FastAPI, LangGraph, LangChain, OpenAI |
-| Research | Tavily Search API |
-| Database | SQLAlchemy async + SQLite / PostgreSQL |
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS |
-| Testing | pytest, pytest-asyncio |
-
-## Project Structure
+## Architecture
 
 ```
-ai-research-copilot/
-├── backend/
-│   ├── app/
-│   │   ├── graph/          # LangGraph workflow (state, nodes, builder, schemas)
-│   │   ├── api/            # FastAPI routers (sessions, workflow SSE, chat, health)
-│   │   ├── db/             # SQLAlchemy models, session, init
-│   │   ├── services/       # Tavily search + website fetch with retry
-│   │   ├── config.py       # pydantic-settings (reads backend/.env)
-│   │   └── main.py         # FastAPI app + lifespan
-│   ├── tests/
-│   └── requirements.txt
-└── frontend/
-    ├── src/
-    │   ├── api/            # API client + TypeScript types
-    │   ├── components/     # UI components (ReportView, ChatPanel, etc.)
-    │   ├── hooks/          # useRunSession (SSE consumer)
-    │   └── pages/          # SessionCreate, SessionDetail
-    └── package.json
+┌─────────────┐          ┌──────────────────────────────────────────────────┐
+│   Browser   │◄──SSE────│                  FastAPI (port 8000)             │
+│  React/Vite │──REST───►│  /api/sessions  /api/sessions/:id/run  /api/chat │
+└─────────────┘          └───────────────────────┬──────────────────────────┘
+                                                  │ invoke / astream_events
+                                    ┌─────────────▼──────────────┐
+                                    │    LangGraph Workflow       │
+                                    │                             │
+                                    │  planner ──► researcher     │
+                                    │      ▲           │          │
+                                    │      │       analyst        │
+                                    │      │           │          │
+                                    │      │     quality_check    │
+                                    │      │    /           \     │
+                                    │      └─(fail)      (pass)   │
+                                    │               report_gen    │
+                                    └────────────────────────────-┘
+                                                  │
+                                    ┌─────────────▼──────────────┐
+                                    │  PostgreSQL (+ checkpointer)│
+                                    │  Sessions · Messages · State│
+                                    └────────────────────────────-┘
 ```
 
-## LangGraph Workflow
+### LangGraph workflow
 
+```mermaid
+flowchart LR
+    A([planner]) --> B([researcher])
+    B --> C([analyst])
+    C --> D([quality_check])
+    D -- "pass OR max_revisions" --> E([report_generator])
+    D -- "fail + revisions left" --> B
+    E --> F([END])
 ```
-planner → researcher → analyst → quality_check ──(pass)──→ report_generator → END
-                           ↑              └──(fail, revisions left)──┘
+
+Each node receives the full `ResearchState` and returns a partial dict; LangGraph merges them. The objective text is passed verbatim into every node prompt so the graph is fully domain-agnostic.
+
+---
+
+## Quick Start — Docker (recommended)
+
+**Prerequisites:** Docker Desktop, an OpenAI key, a Tavily key.
+
+```bash
+# 1. Clone and enter the repo
+git clone <repo-url> && cd ai-research-copilot
+
+# 2. Create your .env from the example
+cp .env.example .env
+#    → edit .env: set OPENAI_API_KEY and TAVILY_API_KEY
+
+# 3. Start everything
+docker compose up --build
+
+# 4. Open the app
+open http://localhost:3000        # frontend
+# API health check
+curl http://localhost:8000/api/health
 ```
 
-Each node receives and returns a partial `ResearchState` dict; LangGraph merges them. The quality-check node retries up to `MAX_REVISIONS` times before forcing the report generator.
+That's it. The compose file starts PostgreSQL, waits for it to be healthy, then starts the API and frontend.
 
-## Getting Started
+---
 
-### Prerequisites
-
-- Python 3.11+
-- Node.js 18+
-- OpenAI API key
-- Tavily API key
+## Local Development (no Docker)
 
 ### Backend
 
 ```bash
 cd backend
 
-# Install dependencies
 pip install -r requirements.txt
 
-# Configure environment
+# Configure
 cp ../.env.example .env
-# Edit .env and set OPENAI_API_KEY and TAVILY_API_KEY
+# Edit .env: set OPENAI_API_KEY, TAVILY_API_KEY
+# DATABASE_URL defaults to SQLite — no extra setup needed
 
-# Start the API server
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -83,49 +95,96 @@ uvicorn app.main:app --reload --port 8000
 cd frontend
 
 npm install
-npm run dev
+npm run dev       # → http://localhost:5173  (proxies /api to port 8000)
 ```
 
-The frontend dev server runs at `http://localhost:5173` and proxies API calls to port 8000.
-
-### Environment Variables
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `OPENAI_API_KEY` | Yes | — | OpenAI API key |
-| `TAVILY_API_KEY` | Yes | — | Tavily search API key |
-| `DATABASE_URL` | No | `sqlite:///./research_copilot.db` | SQLAlchemy DB URL |
-| `MODEL_NAME` | No | `gpt-4o` | OpenAI model to use |
-| `MAX_REVISIONS` | No | `2` | Max quality-check retries |
-
-> **SQLite note:** `db/session.py` auto-converts `sqlite:///` to `sqlite+aiosqlite:///` for async drivers. The LangGraph checkpointer writes to a separate file (`research_copilot_checkpoints.db`).
-
-## Running Tests
+### Tests
 
 ```bash
 cd backend
-pytest tests/
+pytest tests/ -v
 ```
 
-Tests inject stub env vars via `conftest.py` and call `build_graph(use_checkpointer=False)` — no database required.
+Tests inject stub env vars via `conftest.py` and compile the graph without a checkpointer — no database required.
 
-## CLI (no API server needed)
+### CLI (graph only, no API)
 
 ```bash
 cd backend
 python -m app.graph.run "Stripe" "https://stripe.com" "evaluate as a payments partner"
 ```
 
-## API Overview
+---
 
-All routes are mounted under `/api`:
+## Environment Variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `OPENAI_API_KEY` | **Yes** | — | OpenAI API key |
+| `TAVILY_API_KEY` | **Yes** | — | Tavily search API key |
+| `DATABASE_URL` | No | `sqlite+aiosqlite:///./research_copilot.db` | SQLAlchemy async URL |
+| `MODEL_NAME` | No | `gpt-4o` | OpenAI model (swappable) |
+| `MAX_REVISIONS` | No | `2` | Quality-check retry cap |
+| `POSTGRES_USER` | Compose only | `copilot` | Postgres user (docker-compose) |
+| `POSTGRES_PASSWORD` | Compose only | `copilot` | Postgres password (docker-compose) |
+| `POSTGRES_DB` | Compose only | `research_copilot` | Postgres database (docker-compose) |
+
+> **SQLite note:** `db/session.py` auto-converts `sqlite:///` → `sqlite+aiosqlite:///` for the async driver. The LangGraph SQLite checkpointer writes to a separate file (`research_copilot_checkpoints.db`).
+
+---
+
+## API Reference
+
+All routes under `/api`:
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/health` | Health check |
-| `POST` | `/api/sessions` | Create a research session |
-| `GET` | `/api/sessions` | List all sessions |
-| `GET` | `/api/sessions/{id}` | Get session + report |
-| `POST` | `/api/sessions/{id}/run` | Run workflow (SSE stream) |
-| `POST` | `/api/sessions/{id}/chat` | Send a chat message |
-| `GET` | `/api/sessions/{id}/messages` | Get chat history |
+| `POST` | `/api/sessions` | Create session (`company_name`, `website`, `objective`) |
+| `GET` | `/api/sessions` | List sessions |
+| `GET` | `/api/sessions/{id}` | Session detail + stored report |
+| `POST` | `/api/sessions/{id}/run` | **SSE stream** — run workflow, emits node events |
+| `POST` | `/api/sessions/{id}/chat` | Grounded chat over the report |
+| `GET` | `/api/sessions/{id}/messages` | Chat history |
+
+---
+
+## Project Structure
+
+```
+ai-research-copilot/
+├── backend/
+│   ├── app/
+│   │   ├── graph/          # LangGraph: state, nodes, builder, schemas, CLI runner
+│   │   ├── api/            # FastAPI routers: sessions, workflow SSE, chat, health
+│   │   ├── db/             # SQLAlchemy async models, session factory, init
+│   │   ├── services/       # Tavily search + website fetch with tenacity retry
+│   │   ├── config.py       # pydantic-settings (reads .env)
+│   │   └── main.py         # FastAPI app + lifespan
+│   ├── tests/
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
+│   ├── src/
+│   │   ├── api/            # Typed API client + TypeScript types
+│   │   ├── components/     # ReportView, ChatPanel, ProgressTimeline, Layout, Sidebar
+│   │   ├── hooks/          # useRunSession (SSE / fetch ReadableStream consumer)
+│   │   └── pages/          # SessionCreate, SessionDetail
+│   ├── nginx.conf
+│   └── Dockerfile
+├── docs/
+│   ├── architecture.md
+│   ├── engineering-decisions.md
+│   └── product-improvements.md
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+---
+
+## Docs
+
+- [`docs/architecture.md`](docs/architecture.md) — deep-dive on components, data flow, streaming, checkpointing
+- [`docs/engineering-decisions.md`](docs/engineering-decisions.md) — non-obvious choices, tradeoffs, tech debt
+- [`docs/product-improvements.md`](docs/product-improvements.md) — weaknesses, roadmap, business positioning

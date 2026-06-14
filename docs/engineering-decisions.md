@@ -76,4 +76,35 @@ Running log of non-obvious technical choices made during the build.
 
 ---
 
-*Updated as phases progress.*
+---
+
+## Technical Debt
+
+| Item | Impact | Effort to fix |
+|---|---|---|
+| `allow_origins=["*"]` in CORS middleware | Security — any origin can call the API | Low — read `CORS_ORIGINS` from env and restrict in production |
+| Module-level `graph = build_graph()` runs at import time | Can't swap checkpointer at test time without `use_checkpointer=False` workaround | Medium — lazily initialise via FastAPI lifespan |
+| SQLite fallback leaves a dangling `.db` file in CWD | Unexpected state on the filesystem | Low — make path configurable via env |
+| No database migrations (Alembic is in requirements but unused) | Schema changes require `drop_all` + `create_all` | Medium — add an `alembic init` baseline and wire it into the Docker entrypoint |
+| `researcher` node is synchronous (`_llm.invoke`, `httpx.get`) | Blocks the event loop under concurrent sessions | High — port to `async def` using `await llm.ainvoke()` and `httpx.AsyncClient` |
+| No auth on any API endpoint | Any caller can read/write any session | Medium — add bearer-token or API-key check at the FastAPI dependency layer |
+
+---
+
+## Biggest Technical Risk
+
+**Runaway LLM costs on the reflection loop.** Each revision cycle costs ≥ 3 LLM calls (analyst → quality_check → researcher refinement query). With `MAX_REVISIONS=2` and long plans the worst-case token spend per session is approximately 200k tokens. At gpt-4o pricing that is ~$0.60/run, acceptable now, but at scale with concurrent users it compounds quickly. The cap is configurable but there is no per-session or per-day budget guard rail today.
+
+---
+
+## What Two More Weeks Would Add
+
+1. **Auth layer** — API-key or OAuth2 session auth so sessions are user-scoped, not world-readable.
+2. **Async nodes** — port `researcher` to `async def` so multiple sessions don't block on each other's I/O; add `asyncio.gather` for parallel Tavily queries.
+3. **Report export** — one-click PDF/Markdown download of the structured report.
+4. **Background task queue** — move `POST /run` to a Celery/ARQ task so the HTTP connection isn't held open for the full 60–90 second run; use Redis pub/sub to push SSE events to the waiting client.
+5. **Alembic migrations** — replace `create_all` with versioned schema migrations so the app can be upgraded without dropping data.
+
+---
+
+*Finalized after Phase 4.*
