@@ -1,0 +1,93 @@
+import type {
+  ChatRequest,
+  ChatResponse,
+  MessageResponse,
+  SessionCreate,
+  SessionDetail,
+  SessionSummary,
+} from './types';
+
+const BASE = '/api';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    ...init,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error((body as { detail?: string }).detail ?? res.statusText);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  createSession: (data: SessionCreate) =>
+    request<SessionSummary>('/sessions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  listSessions: () => request<SessionSummary[]>('/sessions'),
+
+  getSession: (id: string) => request<SessionDetail>(`/sessions/${id}`),
+
+  getMessages: (id: string) => request<MessageResponse[]>(`/sessions/${id}/messages`),
+
+  sendChat: (id: string, data: ChatRequest) =>
+    request<ChatResponse>(`/sessions/${id}/chat`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  /**
+   * Streams SSE events from POST /api/sessions/{id}/run.
+   * Native EventSource only supports GET; fetch + ReadableStream handles POST SSE.
+   * Calls onEvent for each parsed SSE data frame, onDone when the stream closes.
+   */
+  streamRun: async (
+    id: string,
+    onEvent: (event: import('./types').SSEEvent) => void,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const res = await fetch(`${BASE}/sessions/${id}/run`, {
+      method: 'POST',
+      signal,
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error((body as { detail?: string }).detail ?? res.statusText);
+    }
+
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6).trim();
+            if (data) {
+              try {
+                onEvent(JSON.parse(data) as import('./types').SSEEvent);
+              } catch {
+                // skip malformed frame
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
+};
