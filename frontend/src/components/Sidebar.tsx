@@ -1,10 +1,22 @@
-import { Link, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { StatusBadge } from './StatusBadge';
 
-export function Sidebar() {
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export function Sidebar({ isOpen, onClose }: Props) {
   const { id: activeId } = useParams<{ id: string }>();
+  const location = useLocation();
+
+  // Close drawer on route change (user tapped a link)
+  useEffect(() => {
+    onClose();
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: sessions = [], isLoading, isError } = useQuery({
     queryKey: ['sessions'],
@@ -13,24 +25,50 @@ export function Sidebar() {
   });
 
   return (
-    <aside className="w-64 flex-shrink-0 bg-gray-900 text-white flex flex-col min-h-screen">
-      <div className="px-4 py-5 border-b border-gray-700">
-        <h1 className="text-base font-semibold text-white">Research Copilot</h1>
-        <p className="text-xs text-gray-400 mt-0.5">AI-powered company research</p>
+    <aside
+      className={[
+        // Base — full-height column
+        'flex flex-col bg-gray-900 text-white min-h-screen',
+        // Mobile: fixed drawer that slides in from the left
+        'fixed inset-y-0 left-0 z-30 w-72',
+        'transform transition-transform duration-200 ease-in-out',
+        isOpen ? 'translate-x-0' : '-translate-x-full',
+        // Desktop: static in the flex flow, no translation
+        'md:relative md:w-64 md:flex-shrink-0 md:translate-x-0',
+      ].join(' ')}
+    >
+      {/* Header */}
+      <div className="px-4 py-5 border-b border-gray-700 flex items-center justify-between gap-2 flex-shrink-0">
+        <div>
+          <h1 className="text-base font-semibold text-white">Research Copilot</h1>
+          <p className="text-xs text-gray-400 mt-0.5">AI-powered company research</p>
+        </div>
+        {/* Close button — mobile only */}
+        <button
+          onClick={onClose}
+          className="md:hidden p-1.5 rounded-lg text-gray-400 hover:bg-gray-700 transition-colors flex-shrink-0"
+          aria-label="Close menu"
+        >
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
-      <div className="px-3 py-3">
+      {/* New Research button */}
+      <div className="px-3 py-3 flex-shrink-0">
         <Link
           to="/new"
           className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
           New Research
         </Link>
       </div>
 
+      {/* Session list */}
       <div className="flex-1 overflow-y-auto px-3 pb-4">
         <p className="text-xs font-medium text-gray-500 uppercase tracking-wide px-1 mb-2">
           History
@@ -57,10 +95,8 @@ export function Sidebar() {
             <li key={s.id}>
               <Link
                 to={`/sessions/${s.id}`}
-                className={`block px-3 py-2.5 rounded-lg transition-colors group ${
-                  s.id === activeId
-                    ? 'bg-gray-700'
-                    : 'hover:bg-gray-800'
+                className={`block px-3 py-2.5 rounded-lg transition-colors ${
+                  s.id === activeId ? 'bg-gray-700' : 'hover:bg-gray-800'
                 }`}
               >
                 <p className="text-sm font-medium text-white truncate">{s.company_name}</p>

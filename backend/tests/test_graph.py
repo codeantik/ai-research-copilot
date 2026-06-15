@@ -85,7 +85,7 @@ def test_happy_path(mock_llm, mock_fetch, mock_tavily):
     mock_llm.with_structured_output = MagicMock(return_value=structured_llm)
     mock_llm.invoke = MagicMock(side_effect=[plan_response, analyst_response, qc_response])
 
-    graph = build_graph(use_checkpointer=False)
+    graph = build_graph()
     session_id = str(uuid.uuid4())
     config = {"configurable": {"thread_id": session_id}}
 
@@ -128,7 +128,7 @@ def test_search_failure_graceful_degradation(mock_llm, mock_fetch, mock_tavily):
     mock_llm.with_structured_output = MagicMock(return_value=structured_llm)
     mock_llm.invoke = MagicMock(side_effect=[plan_response, analyst_response, qc_response])
 
-    graph = build_graph(use_checkpointer=False)
+    graph = build_graph()
     session_id = str(uuid.uuid4())
     config = {"configurable": {"thread_id": session_id}}
 

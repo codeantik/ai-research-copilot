@@ -1,4 +1,5 @@
 import json
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -43,7 +44,7 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
     async def event_stream():
         report_data: dict | None = None
         final_status = "complete"
-        # Track (run_id, event_type) pairs to suppress duplicates from nested runnables
+        error_msg: str | None = None
         emitted: set[tuple[str, str]] = set()
 
         try:
@@ -55,21 +56,24 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
                 "revision_count": 0,
                 "errors": [],
             }
-            config = {"configurable": {"thread_id": session_id}}
+            # Fresh thread_id per run so re-runs never resume a stale/broken checkpoint.
+            config = {"configurable": {"thread_id": f"{session_id}:{uuid.uuid4().hex}"}}
 
             async for event in graph.astream_events(input_data, config, version="v2"):
                 evt_type: str = event.get("event", "")
                 evt_name: str = event.get("name", "")
                 run_id: str = event.get("run_id", "")
-                metadata: dict = event.get("metadata", {})
 
-                # Resolve node name: prefer langgraph_node metadata, fall back to event name
-                node_name: str | None = metadata.get("langgraph_node") or (
-                    evt_name if evt_name in _NODE_NAMES else None
-                )
-                if not node_name:
+                # Only handle direct node events (evt_name == node name).
+                # Parent-wrapper events also carry langgraph_node in metadata but have
+                # a different name (e.g. "LangGraph"), causing the duplicate frames.
+                if evt_name not in _NODE_NAMES:
                     continue
+                node_name = evt_name
 
+                # Dedup on run_id + event_type. Each node invocation gets its own
+                # run_id, so nodes that legitimately re-run (revision loop) are not
+                # suppressed.
                 key = (run_id, evt_type)
                 if key in emitted:
                     continue
@@ -83,7 +87,6 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
                     output: dict = event.get("data", {}).get("output", {})
                     logger.info("node_done_event", node=node_name, session=session_id)
 
-                    # Build a richer message for key nodes
                     if node_name == "planner" and isinstance(output, dict):
                         count = len(output.get("plan", []))
                         msg = f"Planner generated {count} research queries"
@@ -105,17 +108,22 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
         except Exception as exc:
             logger.error("graph_run_failed", session_id=session_id, error=str(exc))
             final_status = "failed"
-            yield _sse({"node": "error", "status": "failed", "message": str(exc)})
+            error_msg = str(exc)
+        finally:
+            # Always persist session status — runs even if the client disconnects.
+            try:
+                async with AsyncSessionLocal() as update_db:
+                    sess = await update_db.get(Session, session_id)
+                    if sess:
+                        sess.status = final_status
+                        if report_data:
+                            sess.report = report_data
+                        await update_db.commit()
+            except Exception as db_exc:
+                logger.error("session_status_update_failed", session_id=session_id, error=str(db_exc))
 
-        # Persist final state using a fresh session (original dep session may be closed)
-        async with AsyncSessionLocal() as update_db:
-            sess = await update_db.get(Session, session_id)
-            if sess:
-                sess.status = final_status
-                if report_data:
-                    sess.report = report_data
-                await update_db.commit()
-
+        if error_msg:
+            yield _sse({"node": "error", "status": "failed", "message": error_msg})
         yield _sse({"node": "complete", "status": final_status, "message": "Research workflow complete"})
 
     return StreamingResponse(

@@ -58,16 +58,16 @@ export function SessionCreate() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-12">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">New Research Session</h1>
+    <div className="max-w-2xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">New Research Session</h1>
         <p className="text-sm text-gray-500 mt-1">
           Enter a company and objective — the AI will run a multi-step research workflow and deliver
           a structured briefing.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 space-y-5">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1.5">
             Company Name

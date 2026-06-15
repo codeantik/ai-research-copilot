@@ -12,7 +12,7 @@ function Message({ msg }: { msg: MessageResponse }) {
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+        className={`max-w-[85%] rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-sm leading-relaxed ${
           isUser
             ? 'bg-blue-600 text-white rounded-br-sm'
             : 'bg-gray-100 text-gray-800 rounded-bl-sm'
@@ -55,13 +55,13 @@ export function ChatPanel({ sessionId }: Props) {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 flex flex-col" style={{ minHeight: '400px' }}>
-      <div className="px-6 py-4 border-b border-gray-100">
+    <div className="bg-white rounded-xl border border-gray-200 flex flex-col" style={{ minHeight: '360px' }}>
+      <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-100 flex-shrink-0">
         <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Follow-Up Chat</h2>
         <p className="text-xs text-gray-400 mt-0.5">Ask questions about the report above</p>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3" style={{ maxHeight: '400px' }}>
+      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-3" style={{ maxHeight: '400px' }}>
         {isLoading && (
           <p className="text-sm text-gray-400 text-center py-4">Loading messages…</p>
         )}
@@ -98,7 +98,7 @@ export function ChatPanel({ sessionId }: Props) {
         <div ref={bottomRef} />
       </div>
 
-      <div className="px-4 py-3 border-t border-gray-100">
+      <div className="px-3 py-3 sm:px-4 border-t border-gray-100 flex-shrink-0">
         {mutation.isError && (
           <p className="text-xs text-red-500 mb-2">{mutation.error?.message}</p>
         )}
@@ -108,13 +108,13 @@ export function ChatPanel({ sessionId }: Props) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about the report…"
-            className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent min-w-0"
             disabled={mutation.isPending}
           />
           <button
             type="submit"
             disabled={!input.trim() || mutation.isPending}
-            className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+            className="bg-blue-600 text-white text-sm font-medium px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
           >
             Send
           </button>

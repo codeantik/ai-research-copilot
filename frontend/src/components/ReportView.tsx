@@ -6,7 +6,7 @@ interface Props {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="border-b border-gray-100 pb-6 last:border-0 last:pb-0">
+    <div className="border-b border-gray-100 pb-5 sm:pb-6 last:border-0 last:pb-0">
       <h3 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{title}</h3>
       {children}
     </div>
@@ -21,7 +21,7 @@ function Prose({ text }: { text: string }) {
 
 export function ReportView({ report }: Props) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-6">
+    <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6 space-y-5 sm:space-y-6">
       <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Research Report</h2>
 
       <Section title="Company Overview">
@@ -61,7 +61,7 @@ export function ReportView({ report }: Props) {
 
       {report.unknowns.length > 0 && (
         <Section title="Unknowns">
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 sm:p-4 space-y-2">
             <p className="text-xs text-amber-700 font-medium mb-2">
               The following information could not be verified or was not found:
             </p>
