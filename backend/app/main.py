@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import update as sa_update
 
-from app.api import chat, health, sessions, workflow
+from app.api import chat, compare, health, sessions, workflow
 from app.config import settings
 from app.db.init_db import init_db
 from app.db.models import Session
@@ -121,3 +121,4 @@ app.include_router(health.router, prefix="/api")
 app.include_router(sessions.router, prefix="/api")
 app.include_router(workflow.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
+app.include_router(compare.router, prefix="/api")

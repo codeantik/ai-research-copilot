@@ -51,3 +51,42 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     role: str
     content: str
+
+
+class CompareRequest(BaseModel):
+    session_ids: list[str]
+
+
+class ComparisonCellOut(BaseModel):
+    company: str
+    value: str
+
+
+class ComparisonRowOut(BaseModel):
+    dimension: str
+    cells: list[ComparisonCellOut]
+
+
+class ComparisonResult(BaseModel):
+    companies: list[str]
+    summary: str
+    rows: list[ComparisonRowOut]
+    recommendation: str
+
+
+class ComparisonSummary(BaseModel):
+    id: str
+    company_names: list[str]
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ComparisonDetail(BaseModel):
+    id: str
+    session_ids: list[str]
+    company_names: list[str]
+    result: ComparisonResult
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

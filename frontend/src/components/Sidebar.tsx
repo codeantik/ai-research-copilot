@@ -55,8 +55,8 @@ export function Sidebar({ isOpen, onClose }: Props) {
         </button>
       </div>
 
-      {/* New Research button */}
-      <div className="px-3 py-3 flex-shrink-0">
+      {/* New Research / Compare buttons */}
+      <div className="px-3 py-3 flex-shrink-0 space-y-2">
         <Link
           to="/new"
           className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
@@ -65,6 +65,15 @@ export function Sidebar({ isOpen, onClose }: Props) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
           New Research
+        </Link>
+        <Link
+          to="/compare"
+          className="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-gray-200 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors"
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10l-4-4m4 4l4-4m2 4V7m0 10l4-4m-4 4l-4-4" />
+          </svg>
+          Compare
         </Link>
       </div>
 

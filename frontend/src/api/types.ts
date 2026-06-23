@@ -63,3 +63,38 @@ export interface SSEEvent {
   status: 'running' | 'done' | 'failed' | string;
   message: string;
 }
+
+export interface CompareRequest {
+  session_ids: string[];
+}
+
+export interface ComparisonCell {
+  company: string;
+  value: string;
+}
+
+export interface ComparisonRow {
+  dimension: string;
+  cells: ComparisonCell[];
+}
+
+export interface ComparisonResult {
+  companies: string[];
+  summary: string;
+  rows: ComparisonRow[];
+  recommendation: string;
+}
+
+export interface ComparisonSummary {
+  id: string;
+  company_names: string[];
+  created_at: string;
+}
+
+export interface ComparisonDetail {
+  id: string;
+  session_ids: string[];
+  company_names: string[];
+  result: ComparisonResult;
+  created_at: string;
+}

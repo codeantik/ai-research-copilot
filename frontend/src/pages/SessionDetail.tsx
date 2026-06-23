@@ -87,13 +87,33 @@ export function SessionDetail() {
           </div>
         </div>
 
-        <button
-          onClick={() => void startRun()}
-          disabled={!canRun}
-          className="flex-shrink-0 bg-blue-600 text-white text-sm font-medium px-3 py-2 sm:px-4 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          {isStreaming ? 'Running…' : session.status === 'complete' ? 'Re-run' : 'Run'}
-        </button>
+        <div className="flex-shrink-0 flex items-center gap-2">
+          {showReport && (
+            <>
+              <a
+                href={api.reportMarkdownUrl(session.id)}
+                download
+                className="text-sm font-medium px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                Markdown
+              </a>
+              <a
+                href={api.reportPdfUrl(session.id)}
+                download
+                className="text-sm font-medium px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                PDF
+              </a>
+            </>
+          )}
+          <button
+            onClick={() => void startRun()}
+            disabled={!canRun}
+            className="bg-blue-600 text-white text-sm font-medium px-3 py-2 sm:px-4 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {isStreaming ? 'Running…' : session.status === 'complete' ? 'Re-run' : 'Run'}
+          </button>
+        </div>
       </div>
 
       {/* Workflow Progress */}

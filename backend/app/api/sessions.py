@@ -1,13 +1,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
 from app.api.schemas import SessionCreate, SessionDetail, SessionSummary
 from app.db.models import Session
+from app.services.export import report_to_markdown, report_to_pdf_bytes
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -40,3 +41,36 @@ async def get_session(session_id: str, db: DbDep) -> Session:
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     return session
+
+
+async def _get_report_or_404(session_id: str, db: DbDep) -> Session:
+    session = await db.get(Session, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not session.report:
+        raise HTTPException(status_code=400, detail="Report not yet available — run the workflow first")
+    return session
+
+
+@router.get("/{session_id}/report.md")
+async def export_report_markdown(session_id: str, db: DbDep) -> Response:
+    session = await _get_report_or_404(session_id, db)
+    markdown = report_to_markdown(session)
+    filename = f"{session.company_name.replace(' ', '_')}_report.md"
+    return Response(
+        content=markdown,
+        media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{session_id}/report.pdf")
+async def export_report_pdf(session_id: str, db: DbDep) -> Response:
+    session = await _get_report_or_404(session_id, db)
+    pdf_bytes = report_to_pdf_bytes(session)
+    filename = f"{session.company_name.replace(' ', '_')}_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

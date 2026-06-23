@@ -1,6 +1,9 @@
 import type {
   ChatRequest,
   ChatResponse,
+  CompareRequest,
+  ComparisonDetail,
+  ComparisonSummary,
   MessageResponse,
   SessionCreate,
   SessionDetail,
@@ -39,6 +42,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  reportMarkdownUrl: (id: string) => `${BASE}/sessions/${id}/report.md`,
+  reportPdfUrl: (id: string) => `${BASE}/sessions/${id}/report.pdf`,
+
+  createComparison: (data: CompareRequest) =>
+    request<ComparisonDetail>('/compare', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  listComparisons: () => request<ComparisonSummary[]>('/compare'),
+
+  getComparison: (id: string) => request<ComparisonDetail>(`/compare/${id}`),
 
   /**
    * Streams SSE events from POST /api/sessions/{id}/run.
