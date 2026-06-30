@@ -5,6 +5,7 @@ import { SessionCreate } from './pages/SessionCreate';
 import { SessionDetail } from './pages/SessionDetail';
 import { ComparisonCreate } from './pages/ComparisonCreate';
 import { ComparisonDetail } from './pages/ComparisonDetail';
+import { ShareView } from './pages/ShareView';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,15 +20,26 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Navigate to="/new" replace />} />
-            <Route path="/new" element={<SessionCreate />} />
-            <Route path="/sessions/:id" element={<SessionDetail />} />
-            <Route path="/compare" element={<ComparisonCreate />} />
-            <Route path="/compare/:id" element={<ComparisonDetail />} />
-          </Routes>
-        </Layout>
+        <Routes>
+          {/* Public share view — no sidebar */}
+          <Route path="/share/:token" element={<ShareView />} />
+
+          {/* Authenticated app shell with sidebar */}
+          <Route
+            path="*"
+            element={
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<Navigate to="/new" replace />} />
+                  <Route path="/new" element={<SessionCreate />} />
+                  <Route path="/sessions/:id" element={<SessionDetail />} />
+                  <Route path="/compare" element={<ComparisonCreate />} />
+                  <Route path="/compare/:id" element={<ComparisonDetail />} />
+                </Routes>
+              </Layout>
+            }
+          />
+        </Routes>
       </BrowserRouter>
     </QueryClientProvider>
   );

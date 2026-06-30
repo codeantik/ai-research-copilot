@@ -17,8 +17,10 @@ class Session(Base):
     company_name: Mapped[str] = mapped_column(String(255))
     website: Mapped[str] = mapped_column(String(512))
     objective: Mapped[str] = mapped_column(Text)
+    persona: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="pending")
     report: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    share_token: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

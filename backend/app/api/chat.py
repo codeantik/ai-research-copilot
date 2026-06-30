@@ -45,10 +45,12 @@ async def chat(session_id: str, body: ChatRequest, db: DbDep) -> ChatResponse:
     history = history_result.scalars().all()
 
     report_text = json.dumps(session.report, indent=2)
+    persona_line = f"User persona / role: {session.persona}\nFrame your answers for that role's perspective and priorities.\n" if session.persona else ""
     system_prompt = (
         f"You are a research assistant helping analyze {session.company_name}.\n"
-        f"Objective context: {session.objective}\n\n"
-        "Answer questions based ONLY on the research report below. "
+        f"Objective context: {session.objective}\n"
+        f"{persona_line}"
+        "\nAnswer questions based ONLY on the research report below. "
         "If the answer is not in the report, say so explicitly — never fabricate information.\n\n"
         f"Report:\n{report_text}"
     )

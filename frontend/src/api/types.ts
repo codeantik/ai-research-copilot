@@ -2,6 +2,7 @@ export interface SessionCreate {
   company_name: string;
   website: string;
   objective: string;
+  persona?: string;
 }
 
 export interface SessionSummary {
@@ -9,6 +10,7 @@ export interface SessionSummary {
   company_name: string;
   website: string;
   objective: string;
+  persona: string | null;
   status: string;
   created_at: string;
 }
@@ -16,6 +18,14 @@ export interface SessionSummary {
 export interface SourceItem {
   title: string;
   url: string;
+}
+
+export interface SectionConfidence {
+  company_overview: number;
+  products_and_services: number;
+  target_customers: number;
+  business_signals: number;
+  risks_and_challenges: number;
 }
 
 export interface ReportSchema {
@@ -28,6 +38,7 @@ export interface ReportSchema {
   suggested_outreach_strategy: string;
   unknowns: string[];
   sources: SourceItem[];
+  section_confidence?: SectionConfidence;
 }
 
 export interface SessionDetail {
@@ -35,10 +46,25 @@ export interface SessionDetail {
   company_name: string;
   website: string;
   objective: string;
+  persona: string | null;
+  status: string;
+  report: ReportSchema | null;
+  share_token: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicSessionDetail {
+  company_name: string;
+  website: string;
+  objective: string;
   status: string;
   report: ReportSchema | null;
   created_at: string;
-  updated_at: string;
+}
+
+export interface ShareTokenResponse {
+  share_token: string;
 }
 
 export interface MessageResponse {

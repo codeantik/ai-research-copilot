@@ -5,9 +5,11 @@ import type {
   ComparisonDetail,
   ComparisonSummary,
   MessageResponse,
+  PublicSessionDetail,
   SessionCreate,
   SessionDetail,
   SessionSummary,
+  ShareTokenResponse,
 } from './types';
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
@@ -45,6 +47,12 @@ export const api = {
 
   reportMarkdownUrl: (id: string) => `${BASE}/sessions/${id}/report.md`,
   reportPdfUrl: (id: string) => `${BASE}/sessions/${id}/report.pdf`,
+
+  createShareLink: (id: string) =>
+    request<ShareTokenResponse>(`/sessions/${id}/share`, { method: 'POST' }),
+
+  getSharedSession: (token: string) =>
+    request<PublicSessionDetail>(`/share/${token}`),
 
   createComparison: (data: CompareRequest) =>
     request<ComparisonDetail>('/compare', {

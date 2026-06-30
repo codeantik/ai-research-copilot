@@ -209,7 +209,9 @@ def report_generator(state: ResearchState) -> dict:
         "Produce the final structured report using the analysis provided. "
         "The Discovery Questions and Outreach Strategy MUST be tailored to the stated objective — "
         "not generic. The Unknowns list must be honest — if data was missing or unverifiable, say so. "
-        "Cite sources inline where relevant."
+        "Use inline citations [1], [2], etc. throughout each text section wherever a specific claim comes from a source. "
+        "For section_confidence, assign a float 0.0–1.0 per section: "
+        "0.0 means no usable data found, 1.0 means multiple independent primary sources confirm the content."
     ))
     human = HumanMessage(content=(
         f"Company: {state['company_name']}\n"

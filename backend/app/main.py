@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import update as sa_update
 
 from app.api import chat, compare, health, sessions, workflow
+from app.api.sessions import share_router
 from app.config import settings
 from app.db.init_db import init_db
 from app.db.models import Session
@@ -119,6 +120,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
 
 app.include_router(health.router, prefix="/api")
 app.include_router(sessions.router, prefix="/api")
+app.include_router(share_router, prefix="/api")
 app.include_router(workflow.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(compare.router, prefix="/api")

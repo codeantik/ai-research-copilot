@@ -1,24 +1,52 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion, AnimatePresence } from 'framer-motion';
+import { SendIcon } from 'lucide-react';
 import { api } from '../api/client';
 import type { MessageResponse } from '../api/types';
+import { cn } from '../lib/utils';
 
 interface Props {
   sessionId: string;
 }
 
-function Message({ msg }: { msg: MessageResponse }) {
+function Message({ msg, index }: { msg: MessageResponse; index: number }) {
   const isUser = msg.role === 'user';
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+    <motion.div
+      className={cn('flex', isUser ? 'justify-end' : 'justify-start')}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, delay: index * 0.03 }}
+    >
       <div
-        className={`max-w-[85%] rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-sm leading-relaxed ${
+        className={cn(
+          'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
           isUser
-            ? 'bg-blue-600 text-white rounded-br-sm'
-            : 'bg-gray-100 text-gray-800 rounded-bl-sm'
-        }`}
+            ? 'bg-accent text-white rounded-br-sm'
+            : 'bg-raised border border-border-subtle text-text-primary rounded-bl-sm',
+        )}
       >
         <p className="whitespace-pre-wrap">{msg.content}</p>
+      </div>
+    </motion.div>
+  );
+}
+
+function TypingIndicator() {
+  return (
+    <div className="flex justify-start">
+      <div className="bg-raised border border-border-subtle rounded-2xl rounded-bl-sm px-4 py-3">
+        <div className="flex gap-1 items-center">
+          {[0, 1, 2].map((i) => (
+            <motion.div
+              key={i}
+              className="w-1.5 h-1.5 bg-text-dim rounded-full"
+              animate={{ y: [0, -4, 0] }}
+              transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.12 }}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -27,6 +55,7 @@ function Message({ msg }: { msg: MessageResponse }) {
 export function ChatPanel({ sessionId }: Props) {
   const [input, setInput] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
   const { data: messages = [], isLoading } = useQuery({
@@ -39,12 +68,13 @@ export function ChatPanel({ sessionId }: Props) {
     mutationFn: (message: string) => api.sendChat(sessionId, { message }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
+      inputRef.current?.focus();
     },
   });
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, mutation.isPending]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,68 +85,79 @@ export function ChatPanel({ sessionId }: Props) {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 flex flex-col" style={{ minHeight: '360px' }}>
-      <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-gray-100 flex-shrink-0">
-        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">Follow-Up Chat</h2>
-        <p className="text-xs text-gray-400 mt-0.5">Ask questions about the report above</p>
+    <div className="bg-bg-surface border border-accent/20 rounded-xl flex flex-col" style={{ minHeight: '360px', maxHeight: '600px' }}>
+      {/* Header */}
+      <div
+        className="px-5 py-4 border-b border-accent/15 flex-shrink-0"
+        style={{ background: 'linear-gradient(135deg, rgb(167 139 250 / 0.07) 0%, transparent 70%)' }}
+      >
+        <h2 className="text-xs font-semibold text-accent uppercase tracking-widest">Follow-up Chat</h2>
+        <p className="text-xs text-text-muted mt-0.5">Ask questions grounded in the report above</p>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-3" style={{ maxHeight: '400px' }}>
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-3 min-h-0">
         {isLoading && (
-          <p className="text-sm text-gray-400 text-center py-4">Loading messages…</p>
+          <p className="text-xs text-text-dim text-center py-6">Loading…</p>
         )}
 
         {!isLoading && messages.length === 0 && (
-          <div className="text-center py-8">
-            <p className="text-sm text-gray-400">No messages yet.</p>
-            <p className="text-xs text-gray-300 mt-1">
-              Ask anything about the research report.
-            </p>
+          <div className="text-center py-10">
+            <p className="text-sm text-text-muted">No messages yet.</p>
+            <p className="text-xs text-text-dim mt-1">Ask anything about the research above.</p>
           </div>
         )}
 
-        {messages.map((msg) => (
-          <Message key={msg.id} msg={msg} />
-        ))}
+        <AnimatePresence initial={false}>
+          {messages.map((msg, i) => (
+            <Message key={msg.id} msg={msg} index={i} />
+          ))}
+        </AnimatePresence>
 
-        {mutation.isPending && (
-          <div className="flex justify-start">
-            <div className="bg-gray-100 rounded-2xl rounded-bl-sm px-4 py-2.5">
-              <div className="flex gap-1">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
-                    style={{ animationDelay: `${i * 150}ms` }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
+        {mutation.isPending && <TypingIndicator />}
         <div ref={bottomRef} />
       </div>
 
-      <div className="px-3 py-3 sm:px-4 border-t border-gray-100 flex-shrink-0">
-        {mutation.isError && (
-          <p className="text-xs text-red-500 mb-2">{mutation.error?.message}</p>
-        )}
+      {/* Input */}
+      <div className="px-3 py-3 sm:px-4 border-t border-border-subtle flex-shrink-0">
+        <AnimatePresence>
+          {mutation.isError && (
+            <motion.p
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="text-xs text-danger mb-2"
+            >
+              {mutation.error?.message}
+            </motion.p>
+          )}
+        </AnimatePresence>
         <form onSubmit={handleSubmit} className="flex gap-2">
           <input
+            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about the report…"
-            className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent min-w-0"
             disabled={mutation.isPending}
+            className={cn(
+              'flex-1 text-sm bg-raised border border-border rounded-lg px-3 py-2',
+              'text-text-primary placeholder:text-text-dim',
+              'focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent/50 transition-colors',
+              'disabled:opacity-50 min-w-0',
+            )}
           />
           <button
             type="submit"
             disabled={!input.trim() || mutation.isPending}
-            className="bg-blue-600 text-white text-sm font-medium px-3 sm:px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+            className={cn(
+              'flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0 transition-all',
+              'bg-accent text-white hover:bg-accent/90 active:scale-95',
+              'disabled:opacity-40 disabled:cursor-not-allowed',
+            )}
+            aria-label="Send"
           >
-            Send
+            <SendIcon className="w-4 h-4" />
           </button>
         </form>
       </div>

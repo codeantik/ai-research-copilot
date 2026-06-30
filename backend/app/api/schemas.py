@@ -8,6 +8,7 @@ class SessionCreate(BaseModel):
     company_name: str
     website: str
     objective: str
+    persona: Optional[str] = None
 
 
 class SessionSummary(BaseModel):
@@ -15,6 +16,7 @@ class SessionSummary(BaseModel):
     company_name: str
     website: str
     objective: str
+    persona: Optional[str]
     status: str
     created_at: datetime
 
@@ -26,10 +28,27 @@ class SessionDetail(BaseModel):
     company_name: str
     website: str
     objective: str
+    persona: Optional[str]
+    status: str
+    report: Optional[dict[str, Any]]
+    share_token: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class ShareTokenResponse(BaseModel):
+    share_token: str
+
+
+class PublicSessionDetail(BaseModel):
+    company_name: str
+    website: str
+    objective: str
     status: str
     report: Optional[dict[str, Any]]
     created_at: datetime
-    updated_at: datetime
 
     model_config = {"from_attributes": True}
 

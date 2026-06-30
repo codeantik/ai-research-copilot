@@ -1,23 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import { PlayIcon, RefreshCwIcon, DownloadIcon, FileTextIcon, Share2Icon, CheckIcon, UserIcon } from 'lucide-react';
 import { api } from '../api/client';
 import { useRunSession } from '../hooks/useRunSession';
 import { ProgressTimeline } from '../components/ProgressTimeline';
 import { ReportView } from '../components/ReportView';
 import { ChatPanel } from '../components/ChatPanel';
 import { StatusBadge } from '../components/StatusBadge';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
 
 export function SessionDetail() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
 
-  const {
-    data: session,
-    isLoading,
-    isError,
-    error,
-  } = useQuery({
+  const { data: session, isLoading, isError, error } = useQuery({
     queryKey: ['session', id],
     queryFn: () => api.getSession(id!),
     enabled: !!id,
@@ -28,8 +27,19 @@ export function SessionDetail() {
   });
 
   const { events, runState, error: streamError, startRun } = useRunSession(id!);
+  const [copied, setCopied] = useState(false);
 
-  // Refresh session data after any run outcome so the button re-enables immediately.
+  const shareMutation = useMutation({
+    mutationFn: () => api.createShareLink(id!),
+    onSuccess: (data) => {
+      const shareUrl = `${window.location.origin}/share/${data.share_token}`;
+      void navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      void queryClient.invalidateQueries({ queryKey: ['session', id] });
+      setTimeout(() => setCopied(false), 2500);
+    },
+  });
+
   useEffect(() => {
     if (runState === 'done' || runState === 'error') {
       void queryClient.invalidateQueries({ queryKey: ['session', id] });
@@ -39,12 +49,10 @@ export function SessionDetail() {
 
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
-        <div className="space-y-4 animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/3" />
-          <div className="h-4 bg-gray-100 rounded w-2/3" />
-          <div className="h-48 bg-gray-100 rounded-xl" />
-        </div>
+      <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-12 space-y-4">
+        {[40, 200, 120].map((h, i) => (
+          <div key={i} className="skeleton rounded-xl" style={{ height: h }} />
+        ))}
       </div>
     );
   }
@@ -52,12 +60,12 @@ export function SessionDetail() {
   if (isError || !session) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-8 sm:px-6 sm:py-12">
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6">
-          <p className="text-sm text-red-700">
+        <div className="bg-danger/10 border border-danger/30 rounded-xl p-6">
+          <p className="text-sm text-danger">
             {(error as Error)?.message ?? 'Session not found.'}
           </p>
-          <Link to="/new" className="text-sm text-red-600 underline mt-2 inline-block">
-            Create a new session
+          <Link to="/new" className="text-sm text-accent hover:underline mt-2 inline-block">
+            Create a new session →
           </Link>
         </div>
       </div>
@@ -67,61 +75,97 @@ export function SessionDetail() {
   const isStreaming = runState === 'streaming';
   const canRun = session.status !== 'running' && !isStreaming;
   const showReport = !!session.report && session.status === 'complete';
-  const showChat = showReport;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-4 sm:space-y-6">
+    <motion.div
+      className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-4 sm:space-y-5"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+    >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 truncate">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-semibold text-text-primary tracking-tight truncate">
               {session.company_name}
             </h1>
             <StatusBadge status={session.status} size="md" />
           </div>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1 break-all">{session.website}</p>
+          <p className="text-xs text-text-dim mt-1 font-mono truncate">{session.website}</p>
           <div className="mt-2 flex items-start gap-1.5">
-            <span className="text-xs font-medium text-gray-400 flex-shrink-0 mt-0.5">Objective:</span>
-            <span className="text-xs sm:text-sm text-gray-700 italic">{session.objective}</span>
+            <span className="text-xs font-medium text-text-dim flex-shrink-0 mt-0.5">Objective</span>
+            <span className="text-xs text-border-active flex-shrink-0">—</span>
+            <span className="text-xs text-text-muted italic leading-relaxed">{session.objective}</span>
           </div>
+          {session.persona && (
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <UserIcon className="w-3 h-3 text-text-dim flex-shrink-0" />
+              <span className="text-xs text-text-dim">{session.persona}</span>
+            </div>
+          )}
         </div>
 
         <div className="flex-shrink-0 flex items-center gap-2">
           {showReport && (
             <>
-              <a
-                href={api.reportMarkdownUrl(session.id)}
-                download
-                className="text-sm font-medium px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
+              <Button variant="secondary" size="sm" asChild>
+                <a href={api.reportMarkdownUrl(session.id)} download>
+                  <DownloadIcon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Markdown</span>
+                </a>
+              </Button>
+              <Button variant="secondary" size="sm" asChild>
+                <a href={api.reportPdfUrl(session.id)} download>
+                  <FileTextIcon className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">PDF</span>
+                </a>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void shareMutation.mutate()}
+                disabled={shareMutation.isPending}
+                title="Copy shareable link"
               >
-                Markdown
-              </a>
-              <a
-                href={api.reportPdfUrl(session.id)}
-                download
-                className="text-sm font-medium px-3 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition-colors"
-              >
-                PDF
-              </a>
+                {copied ? (
+                  <><CheckIcon className="w-3.5 h-3.5 text-success" /><span className="hidden sm:inline">Copied!</span></>
+                ) : (
+                  <><Share2Icon className="w-3.5 h-3.5" /><span className="hidden sm:inline">Share</span></>
+                )}
+              </Button>
             </>
           )}
-          <button
+          <Button
             onClick={() => void startRun()}
             disabled={!canRun}
-            className="bg-blue-600 text-white text-sm font-medium px-3 py-2 sm:px-4 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            size="sm"
           >
-            {isStreaming ? 'Running…' : session.status === 'complete' ? 'Re-run' : 'Run'}
-          </button>
+            {isStreaming ? (
+              <><RefreshCwIcon className="w-3.5 h-3.5 animate-spin-slow" />Running…</>
+            ) : session.status === 'complete' ? (
+              <><RefreshCwIcon className="w-3.5 h-3.5" />Re-run</>
+            ) : (
+              <><PlayIcon className="w-3.5 h-3.5" />Run</>
+            )}
+          </Button>
         </div>
       </div>
 
-      {/* Workflow Progress */}
-      <ProgressTimeline
-        events={events}
-        runState={runState}
-        error={streamError}
-      />
+      {/* Workflow progress */}
+      <ProgressTimeline events={events} runState={runState} error={streamError} />
+
+      {/* Status prompts */}
+      {session.status === 'pending' && runState === 'idle' && (
+        <InfoBox variant="neutral">
+          Session created. Click <strong>Run</strong> above to start the research workflow.
+        </InfoBox>
+      )}
+      {session.status === 'failed' && runState === 'idle' && (
+        <InfoBox variant="danger">
+          The previous run failed. Click <strong>Re-run</strong> to try again.
+        </InfoBox>
+      )}
 
       {/* Report */}
       {showReport && session.report && (
@@ -129,27 +173,28 @@ export function SessionDetail() {
       )}
 
       {/* Chat */}
-      {showChat && (
+      {showReport && (
         <ChatPanel sessionId={session.id} />
       )}
+    </motion.div>
+  );
+}
 
-      {/* Prompt to run if pending */}
-      {session.status === 'pending' && runState === 'idle' && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 sm:p-6 text-center">
-          <p className="text-sm text-blue-700 font-medium">
-            Session created. Click <strong>Run</strong> above to start the research workflow.
-          </p>
-        </div>
-      )}
-
-      {/* Failed state */}
-      {session.status === 'failed' && runState === 'idle' && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-5 sm:p-6">
-          <p className="text-sm text-red-700 font-medium">
-            The previous run failed. Click <strong>Re-run</strong> to try again.
-          </p>
-        </div>
-      )}
+function InfoBox({
+  variant,
+  children,
+}: {
+  variant: 'neutral' | 'danger';
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn(
+      'rounded-xl border p-4 text-sm',
+      variant === 'danger'
+        ? 'bg-danger/10 border-danger/30 text-danger'
+        : 'bg-accent/10 border-accent/25 text-text-muted',
+    )}>
+      {children}
     </div>
   );
 }

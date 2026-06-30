@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from typing import Annotated
 
@@ -6,7 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
-from app.api.schemas import SessionCreate, SessionDetail, SessionSummary
+from app.api.schemas import (
+    PublicSessionDetail,
+    SessionCreate,
+    SessionDetail,
+    SessionSummary,
+    ShareTokenResponse,
+)
 from app.db.models import Session
 from app.services.export import report_to_markdown, report_to_pdf_bytes
 
@@ -22,6 +29,7 @@ async def create_session(body: SessionCreate, db: DbDep) -> Session:
         company_name=body.company_name,
         website=body.website,
         objective=body.objective,
+        persona=body.persona,
     )
     db.add(session)
     await db.commit()
@@ -74,3 +82,28 @@ async def export_report_pdf(session_id: str, db: DbDep) -> Response:
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/{session_id}/share", response_model=ShareTokenResponse)
+async def create_share_link(session_id: str, db: DbDep) -> ShareTokenResponse:
+    session = await db.get(Session, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if not session.share_token:
+        session.share_token = secrets.token_urlsafe(32)
+        await db.commit()
+        await db.refresh(session)
+    return ShareTokenResponse(share_token=session.share_token)
+
+
+# Public share endpoint — no auth, identified by opaque token
+share_router = APIRouter(prefix="/share", tags=["share"])
+
+
+@share_router.get("/{token}", response_model=PublicSessionDetail)
+async def get_shared_session(token: str, db: DbDep) -> Session:
+    result = await db.execute(select(Session).where(Session.share_token == token))
+    session = result.scalar_one_or_none()
+    if not session:
+        raise HTTPException(status_code=404, detail="Shared report not found or link is invalid")
+    return session
