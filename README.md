@@ -4,6 +4,13 @@ A production-grade, **objective-driven** AI research tool. Give it a company and
 
 ---
 
+## How it works
+
+1. **Start a research session.** Enter a company name, its website and the decision you’re preparing for. For example, “Prepare for a partnership call. Where do our customers overlap, and what should I ask about integrations?”
+2. **Follow the research live.** The planner turns your objective into search queries. The researcher reads the company website and searches the web through Tavily. The progress timeline updates as each stage runs.
+3. **Check the evidence.** The analyst organizes the findings around your objective. If the quality check finds gaps, the researcher uses that feedback for another search. The workflow writes a report when the check passes or the revision limit is reached, so review any remaining unknowns.
+4. **Use the briefing.** Check the citations, review suggested questions and ask follow-up questions in chat. You can export the report as Markdown or PDF, create a public read-only link, or compare two or three completed sessions side by side.
+
 ## Architecture
 
 ```
@@ -56,7 +63,7 @@ Each node receives the full `ResearchState` and returns a partial dict; LangGrap
 git clone <repo-url> && cd ai-research-copilot
 
 # 2. Create your .env from the example
-cp .env.example .env
+cp backend/.env.example .env
 #    → edit .env: set OPENAI_API_KEY and TAVILY_API_KEY
 
 # 3. Start everything
@@ -82,11 +89,11 @@ cd backend
 pip install -r requirements.txt
 
 # Configure
-cp ../.env.example .env
+cp .env.example .env
 # Edit .env: set OPENAI_API_KEY, TAVILY_API_KEY
 # DATABASE_URL defaults to SQLite — no extra setup needed
 
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --env-file .env --reload --port 8000
 ```
 
 ### Frontend
@@ -132,6 +139,25 @@ python -m app.graph.run "Stripe" "https://stripe.com" "evaluate as a payments pa
 > **SQLite note:** `db/session.py` auto-converts `sqlite:///` → `sqlite+aiosqlite:///` for the async driver. The LangGraph SQLite checkpointer writes to a separate file (`research_copilot_checkpoints.db`).
 
 ---
+
+### Optional LangSmith tracing
+
+Create an API key in your [LangSmith](https://smith.langchain.com/) workspace. Traces can include research objectives, prompts, model responses and chat messages. Enable tracing only for data you can share with that workspace.
+
+Uncomment the LangSmith block in your chosen `.env` file or set these variables directly on the backend. Keep the key out of Git and the frontend.
+
+| Variable | Value |
+|---|---|
+| `LANGSMITH_TRACING` | `true` |
+| `LANGSMITH_API_KEY` | Your LangSmith API key |
+| `LANGSMITH_PROJECT` | `ai-research-copilot` or your preferred project name |
+| `LANGSMITH_ENDPOINT` | `https://api.smith.langchain.com` for US workspaces or `https://eu.api.smith.langchain.com` for EU workspaces |
+
+- **Render** — Open the backend web service’s **Environment** page, add the variables, save and redeploy.
+- **Docker Compose** — Edit the repository root `.env`, then run `docker compose up -d api` from the root.
+- **Local API** — Edit `backend/.env` and restart Uvicorn from `backend/` with the `--env-file .env` command above. This loads the variables into the process so LangSmith can read them.
+
+Start a new research session and open the configured project in LangSmith. Look for a new run with steps such as `planner` and `researcher`. If no run appears, check the backend logs, workspace region and project name. See the [LangSmith tracing guide](https://docs.langchain.com/langsmith/trace-with-langchain).
 
 ## API Reference
 
