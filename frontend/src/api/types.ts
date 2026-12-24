@@ -34,6 +34,10 @@ export interface ReportSchema {
   target_customers: string;
   business_signals: string;
   risks_and_challenges: string;
+  // Missing on reports saved before verdicts existed
+  verdict?: string;
+  points_for?: string[];
+  points_against?: string[];
   suggested_discovery_questions: string[];
   suggested_outreach_strategy: string;
   unknowns: string[];

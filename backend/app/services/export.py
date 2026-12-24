@@ -10,6 +10,11 @@ def _section(title: str, body: str) -> str:
     return f"## {title}\n\n{body}\n"
 
 
+def _points(report: dict) -> list[tuple[str, list[str]]]:
+    sections = [("For", report.get("points_for")), ("Against", report.get("points_against"))]
+    return [(title, points) for title, points in sections if points]
+
+
 def report_to_markdown(session: Session) -> str:
     report = session.report or {}
     lines = [
@@ -18,6 +23,9 @@ def report_to_markdown(session: Session) -> str:
         f"**Website:** {session.website}  ",
         f"**Objective:** {session.objective}",
         "",
+        # Reports saved before verdicts existed don't have one
+        *([_section("Verdict", report["verdict"])] if report.get("verdict") else []),
+        *(_section(title, "\n".join(f"- {p}" for p in points)) for title, points in _points(report)),
         _section("Company Overview", report.get("company_overview", "")),
         _section("Products & Services", report.get("products_and_services", "")),
         _section("Target Customers", report.get("target_customers", "")),
@@ -80,6 +88,10 @@ def report_to_pdf_bytes(session: Session) -> bytes:
         _multi_cell(pdf, 6, body or "-")
         pdf.ln(2)
 
+    if report.get("verdict"):
+        section("Verdict", report["verdict"])
+    for title, points in _points(report):
+        section(title, "\n".join(f"- {p}" for p in points))
     section("Company Overview", report.get("company_overview", ""))
     section("Products & Services", report.get("products_and_services", ""))
     section("Target Customers", report.get("target_customers", ""))

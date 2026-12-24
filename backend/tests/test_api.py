@@ -92,6 +92,21 @@ def test_export_handles_unicode(client, ext):
     assert f"_report.{ext}" in res.headers["content-disposition"]
 
 
+def test_export_includes_verdict_only_when_present(client):
+    session_id = _create(client)
+    url = f"/api/sessions/{session_id}/report"
+    _set(client, session_id, report=REPORT)
+    text = client.get(f"{url}.md").text
+    assert "## Verdict\n\nTake the call." in text
+    assert "## For\n\n- Customers overlap." in text
+    assert "## Against" not in text
+
+    old = {k: v for k, v in REPORT.items() if k not in ("verdict", "points_for", "points_against")}
+    _set(client, session_id, report=old)
+    assert "## Verdict" not in client.get(f"{url}.md").text
+    assert client.get(f"{url}.pdf").status_code == 200
+
+
 def test_server_error_has_cors_headers(client):
     session_id = _create(client)
     _set(client, session_id, report=REPORT)

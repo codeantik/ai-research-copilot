@@ -222,7 +222,7 @@ def _link_citations(report: dict, raw_research: list[dict]) -> dict:
     for key, value in report.items():
         if isinstance(value, str):
             linked[key] = _CITATION.sub(renumber, value)
-        elif key in ("suggested_discovery_questions", "unknowns"):
+        elif isinstance(value, list) and key != "sources":
             linked[key] = [_CITATION.sub(renumber, item) for item in value]
     if cited:
         linked["sources"] = list(cited.values())
@@ -243,6 +243,8 @@ def report_generator(state: ResearchState) -> dict:
     system = SystemMessage(content=(
         "You are a senior research writer. "
         "Produce the final structured report using the analysis provided. "
+        "The verdict must answer the stated objective directly and follow from the evidence; "
+        "never sound more certain than the evidence allows. "
         "The Discovery Questions and Outreach Strategy MUST be tailored to the stated objective — "
         "not generic. The Unknowns list must be honest — if data was missing or unverifiable, say so. "
         "Use inline citations [1], [2], etc. throughout each text section wherever a specific claim comes from a source. "

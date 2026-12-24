@@ -71,6 +71,7 @@ def main() -> None:
     print("  REPORT SUMMARY")
     print(f"{'='*60}")
     if report:
+        print(f"\nVerdict:\n{report.get('verdict', 'N/A')}")
         print(f"\nCompany Overview:\n{report.get('company_overview', 'N/A')[:400]}\n")
         print(f"Products & Services:\n{report.get('products_and_services', 'N/A')[:400]}\n")
         print(f"Suggested Discovery Questions:")

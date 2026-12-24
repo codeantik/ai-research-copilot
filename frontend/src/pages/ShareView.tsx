@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
+import { BriefingHeader } from '../components/BriefingHeader';
 import { Logo } from '../components/Logo';
 import { ReportView } from '../components/ReportView';
 
@@ -35,9 +36,7 @@ export function ShareView() {
         {data && (
           <>
             <div>
-              <p className="break-all text-sm text-text-dim">{data.website}</p>
-              <h1 className="mt-2 break-words text-4xl font-medium leading-[1.05] tracking-tight sm:text-5xl">{data.company_name}</h1>
-              <p className="mt-3 max-w-[60ch] font-serif text-xl italic leading-snug text-text-muted">{data.objective}</p>
+              <BriefingHeader {...data} />
             </div>
             {data.report
               ? <ReportView report={data.report} />

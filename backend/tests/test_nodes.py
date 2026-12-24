@@ -30,12 +30,14 @@ def test_citations_point_at_their_source():
     research = [{"source_url": u, "title": u.upper(), "snippet": ""} for u in ("a", "b", "c", "b")]
     report = {
         "company_overview": "X [3]. Y [2, 4]. Z [9].",
+        "points_for": ["P [3]"],
         "unknowns": ["U [1]"],
         "sources": [{"title": "made up", "url": "z"}],
         "section_confidence": None,
     }
     linked = _link_citations(report, research)
     assert linked["company_overview"] == "X [1]. Y [2][2]. Z [9]."
+    assert linked["points_for"] == ["P [1]"]
     assert linked["unknowns"] == ["U [3]"]
     assert [s["url"] for s in linked["sources"]] == ["c", "b", "a"]
 

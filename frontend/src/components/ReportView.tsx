@@ -22,9 +22,9 @@ function Confidence({ score }: { score: number }) {
   );
 }
 
-function CitedProse({ text, sources }: { text: string; sources: SourceItem[] }) {
+function Cited({ text, sources }: { text: string; sources: SourceItem[] }) {
   return (
-    <p className="prose-report">
+    <>
       {text.split(/(\[\d+\])/g).map((part, i) => {
         const n = part.match(/^\[(\d+)\]$/)?.[1];
         const src = n && sources[Number(n) - 1];
@@ -42,7 +42,35 @@ function CitedProse({ text, sources }: { text: string; sources: SourceItem[] }) 
           </a>
         );
       })}
-    </p>
+    </>
+  );
+}
+
+function CitedProse(props: { text: string; sources: SourceItem[] }) {
+  return <p className="prose-report"><Cited {...props} /></p>;
+}
+
+/** The case behind the verdict, before the detailed evidence */
+function Summary({ report }: { report: ReportSchema }) {
+  const columns = [
+    { title: 'For', color: 'text-accent', items: report.points_for },
+    { title: 'Against', color: 'text-danger', items: report.points_against },
+    { title: 'Still unknown', color: 'text-warning', items: report.unknowns },
+  ].filter((c) => c.items?.length);
+
+  return (
+    <div className="mb-12 grid gap-8 border-t-2 border-text-primary pt-6 sm:grid-flow-col sm:auto-cols-fr sm:gap-10">
+      {columns.map(({ title, color, items }) => (
+        <section key={title} className="min-w-0">
+          <h2 className={cn('font-sans text-sm font-semibold', color)}>{title}</h2>
+          <ul className="mt-2.5 space-y-3 font-serif text-lg leading-snug">
+            {items!.map((item, i) => (
+              <li key={i} className="break-words"><Cited text={item} sources={report.sources} /></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -64,16 +92,20 @@ function Section({ id, title, confidence, children }: {
 }
 
 export function ReportView({ report }: { report: ReportSchema }) {
+  // With a verdict, the unknowns are part of the summary at the top
+  const showUnknowns = !report.verdict && report.unknowns.length > 0;
   const contents = [
     ...EVIDENCE_SECTIONS,
     ['suggested_discovery_questions', 'Questions to ask'],
     ['suggested_outreach_strategy', 'How to approach them'],
-    ...(report.unknowns.length ? [['unknowns', 'What we couldn’t confirm']] : []),
+    ...(showUnknowns ? [['unknowns', 'What we couldn’t confirm']] : []),
     ...(report.sources.length ? [['sources', 'Sources']] : []),
   ];
   const title = Object.fromEntries(contents);
 
   return (
+    <>
+    {report.verdict && <Summary report={report} />}
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_11rem] lg:gap-12">
       <article className="min-w-0 border-b border-border">
         {EVIDENCE_SECTIONS.map(([key, label]) => (
@@ -92,7 +124,7 @@ export function ReportView({ report }: { report: ReportSchema }) {
           <CitedProse text={report.suggested_outreach_strategy} sources={report.sources} />
         </Section>
 
-        {report.unknowns.length > 0 && (
+        {showUnknowns && (
           <Section id="unknowns" title={title.unknowns}>
             <ul className="max-w-[68ch] list-disc space-y-1.5 pl-6 font-serif text-[1.0625rem] leading-normal marker:text-warning">
               {report.unknowns.map((u, i) => <li key={i} className="pl-1">{u}</li>)}
@@ -126,5 +158,6 @@ export function ReportView({ report }: { report: ReportSchema }) {
         </ul>
       </nav>
     </div>
+    </>
   );
 }

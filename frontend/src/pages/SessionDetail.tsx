@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { CheckIcon, DownloadIcon, LinkIcon } from 'lucide-react';
 import { api } from '../api/client';
 import { useRunSession } from '../hooks/useRunSession';
+import { BriefingHeader } from '../components/BriefingHeader';
 import { ProgressTimeline } from '../components/ProgressTimeline';
 import { ReportView } from '../components/ReportView';
 import { ChatPanel } from '../components/ChatPanel';
@@ -78,12 +79,7 @@ function SessionDetailView({ id }: { id: string }) {
   return (
     <div className="page space-y-8">
       <header>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-dim">
-          <span className="min-w-0 break-all">{session.website}</span>
-          <StatusBadge status={isRunning ? 'running' : session.status} />
-        </div>
-        <h1 className="mt-2 break-words text-4xl font-medium leading-[1.05] tracking-tight sm:text-5xl">{session.company_name}</h1>
-        <p className="mt-3 max-w-[60ch] font-serif text-xl italic leading-snug text-text-muted">{session.objective}</p>
+        <BriefingHeader {...session} status={<StatusBadge status={isRunning ? 'running' : session.status} />} />
         {session.persona && <p className="mt-2 text-sm text-text-dim">Prepared for: {session.persona}</p>}
 
         <div className="mt-6 flex flex-wrap gap-2">
