@@ -1,3 +1,8 @@
+import html
+import ipaddress
+import re
+import socket
+
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from tavily import TavilyClient
@@ -21,6 +26,19 @@ def _tavily_search(query: str, max_results: int = 5) -> list[dict]:
     return response.get("results", [])
 
 
+def _require_public_host(request: httpx.Request) -> None:
+    """Block SSRF: a user-supplied URL, or its redirects, must not reach internal hosts."""
+    # shortcut: DNS is resolved again on connect, so rebinding is not covered; pin the IP if that matters.
+    for *_, address in socket.getaddrinfo(request.url.host, None):
+        if not ipaddress.ip_address(address[0]).is_global:
+            raise ValueError(f"{request.url.host} is not a public address")
+
+
+def _html_to_text(markup: str) -> str:
+    markup = re.sub(r"(?is)<(script|style|noscript|svg)\b.*?</\1\s*>|<!--.*?-->", " ", markup)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", markup)).split())
+
+
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=2, max=10),
@@ -28,10 +46,14 @@ def _tavily_search(query: str, max_results: int = 5) -> list[dict]:
     reraise=True,
 )
 def _fetch_website(url: str, timeout: int = 10) -> str:
-    with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+    with httpx.Client(
+        timeout=timeout,
+        follow_redirects=True,
+        event_hooks={"request": [_require_public_host]},  # also runs for each redirect
+    ) as client:
         resp = client.get(url, headers={"User-Agent": "Mozilla/5.0 (research-copilot/1.0)"})
         resp.raise_for_status()
-        return resp.text[:8000]  # cap to avoid token overflow
+        return _html_to_text(resp.text)[:8000]  # cap to avoid token overflow
 
 
 def search_with_fallback(query: str, errors: list[str]) -> list[dict]:

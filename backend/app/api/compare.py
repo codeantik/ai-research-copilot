@@ -22,6 +22,8 @@ MAX_SESSIONS = 3
 
 @router.post("", response_model=ComparisonDetail, status_code=201)
 async def create_comparison(body: CompareRequest, db: DbDep) -> Comparison:
+    if len(set(body.session_ids)) != len(body.session_ids):
+        raise HTTPException(status_code=400, detail="Select different sessions to compare")
     if not (MIN_SESSIONS <= len(body.session_ids) <= MAX_SESSIONS):
         raise HTTPException(
             status_code=400,
@@ -43,7 +45,7 @@ async def create_comparison(body: CompareRequest, db: DbDep) -> Comparison:
             detail=f"All sessions must have a completed report. Missing: {', '.join(incomplete)}",
         )
 
-    comparison_result = build_comparison(ordered_sessions)
+    comparison_result = await build_comparison(ordered_sessions)
 
     comparison = Comparison(
         id=str(uuid.uuid4()),

@@ -3,9 +3,11 @@ LangGraph nodes. Each node receives the full ResearchState, returns a partial
 dict that LangGraph merges back into state.
 """
 import json
+import re
 
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.utils.json import parse_json_markdown
 
 from app.config import settings
 from app.graph.state import ResearchState
@@ -23,6 +25,14 @@ _llm = ChatOpenAI(
     api_key=settings.openai_api_key,
     temperature=0.3,
 )
+
+
+def _parse_json(text: str, expected: type):
+    """Parse a model reply as JSON, tolerating markdown fences around it."""
+    parsed = parse_json_markdown(text)
+    if not isinstance(parsed, expected):
+        raise ValueError(f"Expected a JSON {expected.__name__}")
+    return parsed
 
 
 # ---------------------------------------------------------------------------
@@ -48,9 +58,7 @@ def planner(state: ResearchState) -> dict:
 
     response = _llm.invoke([system, human])
     try:
-        plan: list[str] = json.loads(response.content)
-        if not isinstance(plan, list):
-            raise ValueError("Expected a JSON array")
+        plan: list[str] = _parse_json(response.content, list)
     except Exception:
         # Fallback: split by newline if model added prose
         plan = [line.strip("- \n") for line in response.content.splitlines() if line.strip()]
@@ -80,10 +88,13 @@ def researcher(state: ResearchState) -> dict:
         plan = [refinement_query] + plan
 
     # Fetch the company website for baseline context
-    site_text = fetch_website_with_fallback(state["website"], errors)
+    website = state["website"]
+    if "://" not in website:
+        website = f"https://{website}"
+    site_text = fetch_website_with_fallback(website, errors)
     if site_text:
         raw_research.append({
-            "source_url": state["website"],
+            "source_url": website,
             "title": f"{state['company_name']} — official website",
             "snippet": site_text[:1500],
         })
@@ -128,18 +139,9 @@ def analyst(state: ResearchState) -> dict:
 
     response = _llm.invoke([system, human])
     try:
-        analysis = json.loads(response.content)
+        analysis = _parse_json(response.content, dict)
     except Exception:
-        # If model wraps in markdown fences, strip them
-        content = response.content
-        if "```" in content:
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        try:
-            analysis = json.loads(content.strip())
-        except Exception:
-            analysis = {"raw": response.content}
+        analysis = {"raw": response.content}
 
     logger.info("node_done", node="analyst")
     return {"analysis": analysis, "status": "analyst"}
@@ -172,7 +174,7 @@ def quality_check(state: ResearchState) -> dict:
 
     response = _llm.invoke([system, human])
     try:
-        result = json.loads(response.content)
+        result = _parse_json(response.content, dict)
         passed = bool(result.get("passed", False))
         feedback = result.get("feedback", "")
     except Exception:
@@ -193,6 +195,40 @@ def quality_check(state: ResearchState) -> dict:
 # ---------------------------------------------------------------------------
 # 5. Report Generator
 # ---------------------------------------------------------------------------
+_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+
+
+def _link_citations(report: dict, raw_research: list[dict]) -> dict:
+    """
+    Renumber inline [n] citations so n is the position in report["sources"].
+    The model cites raw_research numbers but lists its sources in any order, so
+    without this a citation can link to the wrong page.
+    """
+    cited: dict[str, dict] = {}  # url -> source, in order of first citation
+
+    def renumber(match: re.Match) -> str:
+        numbers = [int(n) for n in match[1].split(",")]
+        if not all(1 <= n <= len(raw_research) for n in numbers):
+            return match[0]
+        links = []
+        for n in numbers:
+            source = raw_research[n - 1]
+            url = source["source_url"]
+            cited.setdefault(url, {"title": source["title"], "url": url})
+            links.append(f"[{list(cited).index(url) + 1}]")
+        return "".join(links)
+
+    linked = dict(report)
+    for key, value in report.items():
+        if isinstance(value, str):
+            linked[key] = _CITATION.sub(renumber, value)
+        elif key in ("suggested_discovery_questions", "unknowns"):
+            linked[key] = [_CITATION.sub(renumber, item) for item in value]
+    if cited:
+        linked["sources"] = list(cited.values())
+    return linked
+
+
 def report_generator(state: ResearchState) -> dict:
     logger.info("node_start", node="report_generator")
 
@@ -221,13 +257,13 @@ def report_generator(state: ResearchState) -> dict:
     ))
 
     structured_llm = _llm.with_structured_output(ReportSchema)
-    report: ReportSchema = structured_llm.invoke([system, human])
-
-    sources = [{"title": s.title, "url": s.url} for s in report.sources]
+    result: ReportSchema = structured_llm.invoke([system, human])
+    report = _link_citations(result.model_dump(), raw_research)
+    sources = report["sources"]
 
     logger.info("node_done", node="report_generator", sources=len(sources))
     return {
-        "report": report.model_dump(),
+        "report": report,
         "sources": sources,
         "status": "complete",
     }

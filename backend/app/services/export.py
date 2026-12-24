@@ -52,11 +52,13 @@ def _multi_cell(pdf: FPDF, height: float, text: str) -> None:
     # resetting to the left margin, causing "not enough horizontal space" on the
     # next call. Explicitly reset x beforehand.
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(0, height, text)
+    # shortcut: core fonts only cover cp1252, other scripts print as "?"; bundle a TTF to support them.
+    pdf.multi_cell(0, height, text.encode("cp1252", "replace").decode("cp1252"))
 
 
 def report_to_pdf_bytes(session: Session) -> bytes:
     pdf = FPDF()
+    pdf.core_fonts_encoding = "cp1252"  # latin-1 lacks dashes and curly quotes
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
 
@@ -75,7 +77,7 @@ def report_to_pdf_bytes(session: Session) -> bytes:
         pdf.set_font("Helvetica", "B", 12)
         _multi_cell(pdf, 8, title)
         pdf.set_font("Helvetica", "", 10)
-        _multi_cell(pdf, 6, body.encode("latin-1", "replace").decode("latin-1") if body else "-")
+        _multi_cell(pdf, 6, body or "-")
         pdf.ln(2)
 
     section("Company Overview", report.get("company_overview", ""))

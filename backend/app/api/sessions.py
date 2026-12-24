@@ -1,6 +1,7 @@
 import secrets
 import uuid
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
@@ -60,15 +61,20 @@ async def _get_report_or_404(session_id: str, db: DbDep) -> Session:
     return session
 
 
+def _attachment(session: Session, ext: str) -> dict[str, str]:
+    # Headers are latin-1 only, so the name is percent-encoded (RFC 5987).
+    filename = quote(f"{session.company_name.replace(' ', '_')}_report.{ext}", safe="")
+    return {"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"}
+
+
 @router.get("/{session_id}/report.md")
 async def export_report_markdown(session_id: str, db: DbDep) -> Response:
     session = await _get_report_or_404(session_id, db)
     markdown = report_to_markdown(session)
-    filename = f"{session.company_name.replace(' ', '_')}_report.md"
     return Response(
         content=markdown,
         media_type="text/markdown",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=_attachment(session, "md"),
     )
 
 
@@ -76,11 +82,10 @@ async def export_report_markdown(session_id: str, db: DbDep) -> Response:
 async def export_report_pdf(session_id: str, db: DbDep) -> Response:
     session = await _get_report_or_404(session_id, db)
     pdf_bytes = report_to_pdf_bytes(session)
-    filename = f"{session.company_name.replace(' ', '_')}_report.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers=_attachment(session, "pdf"),
     )
 
 
