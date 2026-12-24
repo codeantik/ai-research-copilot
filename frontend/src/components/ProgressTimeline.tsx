@@ -27,16 +27,22 @@ interface NodeStep {
   revision?: number;
 }
 
-function buildSteps(events: SSEEvent[]): NodeStep[] {
+function buildSteps(events: SSEEvent[], runState: RunState): NodeStep[] {
   const steps: NodeStep[] = [];
   let researcherCount = 0;
-  let prevRunningNode: string | null = null;
 
   for (const evt of events) {
     if (evt.node === 'complete' || evt.node === 'error') continue;
-    if (evt.status !== 'running') continue;
-    if (evt.node === prevRunningNode) continue;
-    prevRunningNode = evt.node;
+
+    // Nodes run one at a time, so a finish event always belongs to the last step
+    if (evt.status !== 'running') {
+      const last = steps[steps.length - 1];
+      if (last?.node === evt.node) {
+        last.status = evt.status;
+        last.message = evt.message;
+      }
+      continue;
+    }
 
     const isResearcher = evt.node === 'researcher';
     if (isResearcher) researcherCount++;
@@ -49,19 +55,9 @@ function buildSteps(events: SSEEvent[]): NodeStep[] {
     });
   }
 
-  let prevDoneNode: string | null = null;
-  for (const evt of events) {
-    if (evt.status !== 'done' && evt.status !== 'failed') continue;
-    if (evt.node === prevDoneNode) continue;
-    prevDoneNode = evt.node;
-    for (let i = steps.length - 1; i >= 0; i--) {
-      const s = steps[i];
-      if (s.node === evt.node && s.status === 'running') {
-        steps[i] = { ...s, status: evt.status, message: evt.message };
-        break;
-      }
-    }
-  }
+  // The run is over, so a step still running is the one that failed
+  const last = steps[steps.length - 1];
+  if (runState === 'error' && last?.status === 'running') last.status = 'failed';
 
   return steps;
 }
@@ -125,7 +121,7 @@ function IdlePreview() {
 }
 
 export function ProgressTimeline({ events, runState, error }: Props) {
-  const steps = buildSteps(events);
+  const steps = buildSteps(events, runState);
   const isDone = events.some((e) => e.node === 'complete' && e.status === 'complete');
   const isStreaming = runState === 'streaming';
 

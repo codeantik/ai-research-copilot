@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import AsyncGenerator
 
 from fastapi import FastAPI, Request
@@ -34,20 +34,21 @@ async def _make_checkpointer():
     Tries Postgres first; falls back to async SQLite.
     Uses proper async-with so the connection is closed on shutdown.
     """
-    try:
-        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-        async with AsyncPostgresSaver.from_conn_string(_pg_conn_string()) as cp:
+    async with AsyncExitStack() as stack:
+        try:
+            from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+            cp = await stack.enter_async_context(AsyncPostgresSaver.from_conn_string(_pg_conn_string()))
             await cp.setup()
             logger.info("checkpointer", backend="postgres")
-            yield cp
-            return
-    except Exception as exc:
-        logger.warning("postgres_checkpointer_failed", error=str(exc), fallback="sqlite")
-
-    from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-    async with AsyncSqliteSaver.from_conn_string("research_copilot_checkpoints.db") as cp:
-        await cp.setup()
-        logger.info("checkpointer", backend="sqlite")
+        except Exception as exc:
+            logger.warning("postgres_checkpointer_failed", error=str(exc), fallback="sqlite")
+            from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+            cp = await stack.enter_async_context(
+                AsyncSqliteSaver.from_conn_string("research_copilot_checkpoints.db")
+            )
+            await cp.setup()
+            logger.info("checkpointer", backend="sqlite")
+        # Outside the try: an error raised while the app runs must not trigger the fallback.
         yield cp
 
 
@@ -92,6 +93,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    logger.info("request", method=request.method, path=request.url.path)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        logger.error("unhandled_exception", path=request.url.path, error=str(exc))
+        response = JSONResponse(status_code=500, content={"detail": "Internal server error"})
+    logger.info("response", status=response.status_code, path=request.url.path)
+    return response
+
+
+# Added last so it wraps log_requests: 500s need CORS headers too, or a
+# cross-origin frontend only sees "Failed to fetch".
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -99,23 +114,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    logger.info("request", method=request.method, path=request.url.path)
-    response = await call_next(request)
-    logger.info("response", status=response.status_code, path=request.url.path)
-    return response
-
-
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.error("unhandled_exception", path=request.url.path, error=str(exc))
-    return JSONResponse(
-        status_code=500,
-        content={"detail": "Internal server error"},
-    )
 
 
 app.include_router(health.router, prefix="/api")

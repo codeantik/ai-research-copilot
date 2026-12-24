@@ -39,7 +39,7 @@ export function ComparisonView({ companyNames, result }: Props) {
                 </th>
                 {companyNames.map((name, i) => (
                   <th
-                    key={name}
+                    key={i}
                     className={cn(
                       'text-left px-4 py-3 text-sm font-semibold border-l border-border-subtle',
                       COL_COLORS[i] ?? 'text-text-primary border-border-subtle',
@@ -62,10 +62,13 @@ export function ComparisonView({ companyNames, result }: Props) {
                   <td className="px-4 py-3 text-xs font-medium text-text-muted align-top whitespace-nowrap">
                     {row.dimension}
                   </td>
-                  {companyNames.map((name) => {
-                    const cell = row.cells.find((c) => c.company === name);
+                  {companyNames.map((name, col) => {
+                    // By position: the model may reword a name, and two sessions can share one
+                    const cell = row.cells.length === companyNames.length
+                      ? row.cells[col]
+                      : row.cells.find((c) => c.company === name);
                     return (
-                      <td key={name} className="px-4 py-3 text-sm text-text-primary align-top border-l border-border-subtle">
+                      <td key={col} className="px-4 py-3 text-sm text-text-primary align-top border-l border-border-subtle">
                         {cell?.value ?? <span className="text-text-dim">—</span>}
                       </td>
                     );

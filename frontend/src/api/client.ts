@@ -14,14 +14,22 @@ import type {
 
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
 
+async function toError(res: Response): Promise<Error> {
+  const { detail } = await res.json().catch(() => ({}));
+  // FastAPI sends a string for HTTPException, a list of issues for a 422
+  const message = Array.isArray(detail)
+    ? detail.map((d) => `${d.loc?.at(-1)}: ${d.msg}`).join('; ')
+    : detail;
+  return new Error(message || res.statusText || `Request failed (${res.status})`);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json', ...init?.headers },
     ...init,
   });
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error((body as { detail?: string }).detail ?? res.statusText);
+    throw await toError(res);
   }
   return res.json() as Promise<T>;
 }
@@ -80,8 +88,7 @@ export const api = {
     });
 
     if (!res.ok) {
-      const body = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error((body as { detail?: string }).detail ?? res.statusText);
+      throw await toError(res);
     }
 
     const reader = res.body!.getReader();

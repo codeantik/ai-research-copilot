@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ColumnsIcon, CheckIcon, ArrowRightIcon } from 'lucide-react';
 import { api } from '../api/client';
@@ -12,6 +12,7 @@ const MAX_SELECTION = 3;
 
 export function ComparisonCreate() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
 
   const { data: sessions = [], isLoading } = useQuery({
@@ -28,7 +29,10 @@ export function ComparisonCreate() {
 
   const mutation = useMutation({
     mutationFn: () => api.createComparison({ session_ids: selected }),
-    onSuccess: (comparison) => navigate(`/compare/${comparison.id}`),
+    onSuccess: (comparison) => {
+      void queryClient.invalidateQueries({ queryKey: ['comparisons'] });
+      navigate(`/compare/${comparison.id}`);
+    },
   });
 
   function toggle(id: string) {

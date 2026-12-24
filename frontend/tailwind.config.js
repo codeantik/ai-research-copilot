@@ -5,8 +5,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['InterVariable', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains MonoVariable', 'JetBrains Mono', 'monospace'],
+        sans: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono Variable', 'JetBrains Mono', 'monospace'],
       },
       colors: {
         // Colors use rgb(var(--rgb-*) / <alpha-value>) so that /10 /20 /50 etc. work

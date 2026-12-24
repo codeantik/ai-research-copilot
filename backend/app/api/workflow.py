@@ -2,8 +2,10 @@ import json
 import uuid
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_db
@@ -28,22 +30,27 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
     session = await db.get(Session, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-    if session.status == "running":
-        raise HTTPException(status_code=409, detail="Session is already running")
-
     # Capture data before yielding control to the generator
     company_name = session.company_name
     website = session.website
     objective = session.objective
 
-    session.status = "running"
+    # Check and claim in one statement so two simultaneous requests can't both start.
+    claimed = await db.execute(
+        update(Session)
+        .where(Session.id == session_id, Session.status != "running")
+        .values(status="running")
+    )
     await db.commit()
+    if claimed.rowcount == 0:
+        raise HTTPException(status_code=409, detail="Session is already running")
 
     graph = request.app.state.graph
 
     async def event_stream():
         report_data: dict | None = None
-        final_status = "complete"
+        # Pessimistic: a client disconnect skips `except Exception` below.
+        final_status = "failed"
         error_msg: str | None = None
         emitted: set[tuple[str, str]] = set()
 
@@ -105,26 +112,32 @@ async def run_session(session_id: str, request: Request, db: DbDep) -> Streaming
                     if node_name == "report_generator" and isinstance(output, dict):
                         report_data = output.get("report")
 
+            if report_data:
+                final_status = "complete"
+            else:
+                error_msg = "The workflow finished without producing a report"
+
         except Exception as exc:
             logger.error("graph_run_failed", session_id=session_id, error=str(exc))
-            final_status = "failed"
             error_msg = str(exc)
         finally:
             # Always persist session status — runs even if the client disconnects.
+            # Shielded because a disconnect cancels this task, awaits here included.
             try:
-                async with AsyncSessionLocal() as update_db:
-                    sess = await update_db.get(Session, session_id)
-                    if sess:
-                        sess.status = final_status
-                        if report_data:
-                            sess.report = report_data
-                        await update_db.commit()
+                with anyio.CancelScope(shield=True):
+                    async with AsyncSessionLocal() as update_db:
+                        sess = await update_db.get(Session, session_id)
+                        if sess:
+                            sess.status = final_status
+                            if report_data:
+                                sess.report = report_data
+                            await update_db.commit()
             except Exception as db_exc:
                 logger.error("session_status_update_failed", session_id=session_id, error=str(db_exc))
 
         if error_msg:
             yield _sse({"node": "error", "status": "failed", "message": error_msg})
-        yield _sse({"node": "complete", "status": final_status, "message": "Research workflow complete"})
+        yield _sse({"node": "complete", "status": final_status, "message": f"Research workflow {final_status}"})
 
     return StreamingResponse(
         event_stream(),

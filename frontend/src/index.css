@@ -44,7 +44,7 @@
   *, *::before, *::after { box-sizing: border-box; }
 
   html {
-    font-family: 'InterVariable', 'Inter', system-ui, sans-serif;
+    font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--color-bg);

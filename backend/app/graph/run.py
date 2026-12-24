@@ -33,9 +33,11 @@ def main() -> None:
     print(f"  Session  : {session_id}")
     print(f"{'='*60}\n")
 
+    from langgraph.checkpoint.memory import MemorySaver
+
     from app.graph.builder import build_graph
 
-    graph = build_graph(use_checkpointer=True)
+    graph = build_graph(checkpointer=MemorySaver())
 
     initial_state = {
         "session_id": session_id,

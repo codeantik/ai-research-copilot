@@ -14,38 +14,51 @@ import { cn } from '../lib/utils';
 
 export function SessionDetail() {
   const { id } = useParams<{ id: string }>();
+  // Keyed so one session's run progress never carries over to another
+  return <SessionDetailView key={id} id={id!} />;
+}
+
+function SessionDetailView({ id }: { id: string }) {
   const queryClient = useQueryClient();
 
   const { data: session, isLoading, isError, error } = useQuery({
     queryKey: ['session', id],
-    queryFn: () => api.getSession(id!),
-    enabled: !!id,
+    queryFn: () => api.getSession(id),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status === 'running' ? 2000 : false;
     },
   });
 
-  const { events, runState, error: streamError, startRun } = useRunSession(id!);
+  const { events, runState, error: streamError, startRun } = useRunSession(id);
   const [copied, setCopied] = useState(false);
 
   const shareMutation = useMutation({
-    mutationFn: () => api.createShareLink(id!),
-    onSuccess: (data) => {
+    mutationFn: () => api.createShareLink(id),
+    onSuccess: async (data) => {
       const shareUrl = `${window.location.origin}/share/${data.share_token}`;
-      void navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
       void queryClient.invalidateQueries({ queryKey: ['session', id] });
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        // Clipboard is unavailable over plain HTTP or when permission is denied
+        window.prompt('Copy this link:', shareUrl);
+        return;
+      }
+      setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     },
   });
 
+  // Also refetch once the run has started, so the cached status turns to "running"
+  // and polling picks the run up if the user leaves this page and comes back.
+  const runStarted = events.length > 0;
   useEffect(() => {
-    if (runState === 'done' || runState === 'error') {
+    if (runStarted || runState === 'done' || runState === 'error') {
       void queryClient.invalidateQueries({ queryKey: ['session', id] });
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
     }
-  }, [runState, id, queryClient]);
+  }, [runStarted, runState, id, queryClient]);
 
   if (isLoading) {
     return (
@@ -74,7 +87,8 @@ export function SessionDetail() {
 
   const isStreaming = runState === 'streaming';
   const canRun = session.status !== 'running' && !isStreaming;
-  const showReport = !!session.report && session.status === 'complete';
+  // A failed re-run keeps the previous report
+  const showReport = !!session.report;
 
   return (
     <motion.div
@@ -143,7 +157,7 @@ export function SessionDetail() {
           >
             {isStreaming ? (
               <><RefreshCwIcon className="w-3.5 h-3.5 animate-spin-slow" />Running…</>
-            ) : session.status === 'complete' ? (
+            ) : session.status !== 'pending' ? (
               <><RefreshCwIcon className="w-3.5 h-3.5" />Re-run</>
             ) : (
               <><PlayIcon className="w-3.5 h-3.5" />Run</>

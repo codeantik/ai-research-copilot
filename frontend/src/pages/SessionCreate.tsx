@@ -69,6 +69,7 @@ export function SessionCreate() {
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       navigate(`/sessions/${session.id}`);
     },
+    onError: () => setActivated(false), // re-enable the submit button
   });
 
   const validate = () => {

@@ -21,7 +21,7 @@ _llm = ChatOpenAI(
 )
 
 
-def build_comparison(sessions: list[Session]) -> ComparisonSchema:
+async def build_comparison(sessions: list[Session]) -> ComparisonSchema:
     companies_block = "\n\n".join(
         f"### {s.company_name}\n"
         f"Objective: {s.objective}\n"
@@ -44,5 +44,5 @@ def build_comparison(sessions: list[Session]) -> ComparisonSchema:
 
     structured_llm = _llm.with_structured_output(ComparisonSchema)
     logger.info("compare_invoke", companies=[s.company_name for s in sessions])
-    result: ComparisonSchema = structured_llm.invoke([system, human])
+    result: ComparisonSchema = await structured_llm.ainvoke([system, human])
     return result

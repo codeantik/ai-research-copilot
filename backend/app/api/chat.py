@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -63,10 +64,11 @@ async def chat(session_id: str, body: ChatRequest, db: DbDep) -> ChatResponse:
             llm_messages.append(AIMessage(content=msg.content))
     llm_messages.append(HumanMessage(content=body.message))
 
+    asked_at = datetime.now(timezone.utc)  # stamped before the answer so the history sorts correctly
     logger.info("chat_invoke", session_id=session_id, history_turns=len(history))
     response = await _chat_llm.ainvoke(llm_messages)
 
-    user_msg = Message(session_id=session_id, role="user", content=body.message)
+    user_msg = Message(session_id=session_id, role="user", content=body.message, created_at=asked_at)
     assistant_msg = Message(session_id=session_id, role="assistant", content=response.content)
     db.add_all([user_msg, assistant_msg])
     await db.commit()

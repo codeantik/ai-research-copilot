@@ -54,8 +54,7 @@ function TypingIndicator() {
 
 export function ChatPanel({ sessionId }: Props) {
   const [input, setInput] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   const { data: messages = [], isLoading } = useQuery({
@@ -68,12 +67,13 @@ export function ChatPanel({ sessionId }: Props) {
     mutationFn: (message: string) => api.sendChat(sessionId, { message }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
-      inputRef.current?.focus();
     },
+    onError: (_err, message) => setInput((current) => current || message), // don't lose the question
   });
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll the list only; scrollIntoView would drag the whole page past the report
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, mutation.isPending]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -96,7 +96,7 @@ export function ChatPanel({ sessionId }: Props) {
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-3 min-h-0">
+      <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-3 min-h-0">
         {isLoading && (
           <p className="text-xs text-text-dim text-center py-6">Loading…</p>
         )}
@@ -115,7 +115,6 @@ export function ChatPanel({ sessionId }: Props) {
         </AnimatePresence>
 
         {mutation.isPending && <TypingIndicator />}
-        <div ref={bottomRef} />
       </div>
 
       {/* Input */}
@@ -134,17 +133,15 @@ export function ChatPanel({ sessionId }: Props) {
         </AnimatePresence>
         <form onSubmit={handleSubmit} className="flex gap-2">
           <input
-            ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about the report…"
-            disabled={mutation.isPending}
             className={cn(
               'flex-1 text-sm bg-raised border border-border rounded-lg px-3 py-2',
               'text-text-primary placeholder:text-text-dim',
               'focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent/50 transition-colors',
-              'disabled:opacity-50 min-w-0',
+              'min-w-0',
             )}
           />
           <button
