@@ -26,6 +26,16 @@ class ReportSchema(BaseModel):
     risks_and_challenges: str = Field(
         description="Key risks, competitive threats, or operational challenges. Cite sources inline as [1], [2], etc."
     )
+    verdict: str = Field(
+        description="The answer to the stated objective: one or two plain sentences, at most 25 words, no citations. "
+        "Say what to do. If the evidence is too thin to decide, say that instead."
+    )
+    points_for: list[str] = Field(
+        description="1-3 strongest findings supporting the verdict's course of action, one sentence each, cited as [1], [2], etc."
+    )
+    points_against: list[str] = Field(
+        description="1-3 strongest findings against it, one sentence each, cited as [1], [2], etc. Empty if none were found"
+    )
     suggested_discovery_questions: list[str] = Field(
         description="Tailored questions for a meeting, framed around the stated objective"
     )
