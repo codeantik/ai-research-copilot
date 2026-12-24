@@ -87,7 +87,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(
-    title="AI Research Copilot",
+    title="Signal",
     description="Multi-step AI research workflow powered by LangGraph",
     version="1.0.0",
     lifespan=lifespan,

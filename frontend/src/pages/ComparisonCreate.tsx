@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ColumnsIcon, CheckIcon, ArrowRightIcon } from 'lucide-react';
 import { api } from '../api/client';
-import { StatusBadge } from '../components/StatusBadge';
 import { Button } from '../components/ui/button';
 import { cn } from '../lib/utils';
 
@@ -44,138 +41,65 @@ export function ComparisonCreate() {
   }
 
   return (
-    <motion.div
-      className="max-w-3xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-6"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <ColumnsIcon className="w-5 h-5 text-accent" />
-          <h1 className="text-xl sm:text-2xl font-semibold text-text-primary tracking-tight">Compare Companies</h1>
-        </div>
-        <p className="text-sm text-text-muted">
-          Select 2–3 completed research sessions to generate a side-by-side comparison.
-        </p>
-      </div>
+    <div className="page max-w-3xl space-y-8">
+      <header>
+        <h1 className="text-4xl font-medium tracking-tight">Compare companies</h1>
+        <p className="mt-2 text-text-muted">Pick two or three finished briefings to see them side by side.</p>
+      </header>
 
-      {isLoading && (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-16 rounded-xl skeleton" />
-          ))}
-        </div>
-      )}
+      {isLoading && <div className="h-40 skeleton" />}
 
       {!isLoading && completedSessions.length < 2 && (
-        <div className="bg-warning/10 border border-warning/25 rounded-xl p-4 text-sm text-warning">
-          You need at least 2 completed sessions to compare.{' '}
-          <Link to="/new" className="underline hover:text-warning/80">Run more research first →</Link>
-        </div>
+        <p className="notice border-warning text-text-muted">
+          You need at least two finished briefings. <Link to="/new" className="link">Start one</Link>
+        </p>
       )}
 
-      <ul className="space-y-2">
-        <AnimatePresence initial={false}>
-          {completedSessions.map((s, i) => {
+      {completedSessions.length > 0 && (
+        <ul className="divide-y divide-border border-y border-border">
+          {completedSessions.map((s) => {
             const checked = selected.includes(s.id);
             const disabled = !checked && selected.length >= MAX_SELECTION;
-            const order = selected.indexOf(s.id);
             return (
-              <motion.li
-                key={s.id}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.04 }}
-              >
-                <label
-                  className={cn(
-                    'flex items-start gap-3 px-4 py-3 rounded-xl border cursor-pointer transition-all',
-                    checked
-                      ? 'border-accent/40 bg-accent/5'
-                      : 'border-border hover:border-border-active bg-bg-surface',
-                    disabled && 'opacity-40 cursor-not-allowed',
-                  )}
-                >
-                  {/* Custom checkbox */}
-                  <div className={cn(
-                    'mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 transition-colors',
-                    checked ? 'bg-accent border-accent' : 'border-border bg-raised',
-                  )}>
-                    {checked && <CheckIcon className="w-3 h-3 text-white" strokeWidth={2.5} />}
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={disabled}
-                      onChange={() => toggle(s.id)}
-                      className="sr-only"
-                    />
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-text-primary">{s.company_name}</p>
-                      <StatusBadge status={s.status} />
-                    </div>
-                    <p className="text-xs text-text-muted mt-0.5 truncate">{s.objective}</p>
-                  </div>
-
-                  {checked && (
-                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-accent/20 text-accent text-[10px] font-bold flex items-center justify-center">
-                      {order + 1}
-                    </span>
-                  )}
+              <li key={s.id}>
+                <label className={cn('flex items-start gap-4 px-2 py-4', disabled ? 'opacity-50' : 'cursor-pointer hover:bg-raised/60', checked && 'bg-raised')}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() => toggle(s.id)}
+                    className="mt-1.5 h-4 w-4 flex-shrink-0 accent-accent"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-serif text-xl font-medium leading-tight">{s.company_name}</span>
+                    <span className="mt-0.5 block truncate text-sm text-text-muted">{s.objective}</span>
+                  </span>
                 </label>
-              </motion.li>
+              </li>
             );
           })}
-        </AnimatePresence>
-      </ul>
+        </ul>
+      )}
 
-      <div className="flex items-center gap-3">
-        <Button
-          onClick={() => mutation.mutate()}
-          disabled={selected.length < 2 || mutation.isPending}
-        >
-          {mutation.isPending ? (
-            <><span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />Comparing…</>
-          ) : (
-            <><ArrowRightIcon className="w-4 h-4" />Compare {selected.length < 2 ? '' : `${selected.length} companies`}</>
-          )}
+      <div className="space-y-3">
+        <Button onClick={() => mutation.mutate()} disabled={selected.length < 2 || mutation.isPending}>
+          {mutation.isPending ? 'Comparing…' : selected.length < 2 ? 'Compare' : `Compare ${selected.length} companies`}
         </Button>
-
-        <AnimatePresence>
-          {mutation.isError && (
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="text-sm text-danger"
-            >
-              {(mutation.error as Error).message}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {mutation.isError && (
+          <p className="notice border-danger text-danger" role="alert">{mutation.error.message}</p>
+        )}
       </div>
 
       {pastComparisons.length > 0 && (
-        <div className="pt-4 border-t border-border-subtle">
-          <p className="text-[10px] font-semibold text-text-dim uppercase tracking-widest mb-3">Past Comparisons</p>
-          <ul className="space-y-1">
+        <section>
+          <h2 className="text-2xl font-medium">Past comparisons</h2>
+          <ul className="mt-3 space-y-2 text-sm">
             {pastComparisons.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/compare/${c.id}`}
-                  className="flex items-center justify-between px-3 py-2 rounded-lg text-sm text-text-muted hover:text-text-primary hover:bg-raised transition-colors"
-                >
-                  <span>{c.company_names.join(' vs. ')}</span>
-                  <ArrowRightIcon className="w-3.5 h-3.5 opacity-40" />
-                </Link>
-              </li>
+              <li key={c.id}><Link to={`/compare/${c.id}`} className="link">{c.company_names.join(' vs. ')}</Link></li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
-    </motion.div>
+    </div>
   );
 }

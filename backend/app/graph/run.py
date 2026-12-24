@@ -25,7 +25,7 @@ def main() -> None:
     session_id = str(uuid.uuid4())
 
     print(f"\n{'='*60}")
-    print(f"  AI Research Copilot — Phase 1 CLI")
+    print("  Signal CLI")
     print(f"{'='*60}")
     print(f"  Company  : {company_name}")
     print(f"  Website  : {website}")

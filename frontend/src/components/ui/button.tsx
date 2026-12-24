@@ -5,14 +5,14 @@ import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
   // Base
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded font-medium text-sm transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-40 active:scale-[0.97]',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded font-medium text-sm transition-colors disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'bg-accent text-white hover:bg-accent/90 shadow-glow-sm hover:shadow-glow',
+          'bg-accent text-bg-surface hover:bg-accent/90',
         secondary:
-          'bg-raised text-text-primary border border-border hover:border-border-active hover:bg-raised/80',
+          'border border-border-active text-text-primary hover:bg-raised',
         ghost:
           'text-text-muted hover:text-text-primary hover:bg-raised',
         danger:

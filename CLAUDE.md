@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-AI Research Copilot — given a company + free-form **objective**, runs a multi-step LangGraph research workflow and returns a structured report, plus a grounded follow-up chat interface. The objective is a first-class input threaded through every LLM prompt (not a label); a "partnership" objective and an "acquisition" objective produce materially different plans and reports.
+**Signal** (repo: ai-research-copilot) — given a company + free-form **objective**, runs a multi-step LangGraph research workflow and returns a structured report, plus a grounded follow-up chat interface. The objective is a first-class input threaded through every LLM prompt (not a label); a "partnership" objective and an "acquisition" objective produce materially different plans and reports.
 
 ## Commands
 

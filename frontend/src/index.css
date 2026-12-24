@@ -1,105 +1,60 @@
-/* Variable fonts */
 @import '@fontsource-variable/inter';
-@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/newsreader/wght-italic.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Design tokens ──────────────────────────────────────────────────────── */
+/* Colour tokens: RGB channels, so Tailwind opacity modifiers work */
 :root {
-  /* ── RGB channels — space-separated for Tailwind /opacity modifiers ─── */
-  --rgb-bg:            18 17 28;    /* #12111c — deep cool charcoal, barely purple */
-  --rgb-surface:       24 23 38;    /* #181726 */
-  --rgb-raised:        33 31 52;    /* #211f34 */
-  --rgb-border:        255 255 255;
-  --rgb-text-primary:  238 237 250; /* #eeedfa — soft white, cool tint */
-  --rgb-text-muted:    157 149 200; /* #9d95c8 — muted violet-grey */
-  --rgb-text-dim:      106  99 150; /* #6a6396 — visible but quiet */
-  --rgb-accent:        167 139 250; /* #a78bfa — Tailwind violet-400, soft */
-  --rgb-success:        74 222 128; /* #4ade80 — softer green */
-  --rgb-warning:       251 191  36; /* #fbbf24 — soft amber */
-  --rgb-danger:        248  113 113; /* #f87171 — softer red */
-
-  /* ── Semantic full values (for inline styles, Three.js canvas, etc.) ── */
-  --color-bg:              rgb(var(--rgb-bg));
-  --color-surface:         rgb(var(--rgb-surface));
-  --color-raised:          rgb(var(--rgb-raised));
-  --color-border-subtle:   rgb(var(--rgb-border) / 0.07);
-  --color-border:          rgb(var(--rgb-border) / 0.11);
-  --color-border-active:   rgb(var(--rgb-border) / 0.24);
-  --color-text-primary:    rgb(var(--rgb-text-primary));
-  --color-text-muted:      rgb(var(--rgb-text-muted));
-  --color-text-dim:        rgb(var(--rgb-text-dim));
-  --color-accent:          rgb(var(--rgb-accent));
-  --color-accent-glow:     rgb(var(--rgb-accent) / 0.22);
-  --color-accent-muted:    rgb(76 58 153);
-  --color-success:         rgb(var(--rgb-success));
-  --color-warning:         rgb(var(--rgb-warning));
-  --color-danger:          rgb(var(--rgb-danger));
+  color-scheme: light;
+  --rgb-bg:           247 246 241; /* paper */
+  --rgb-surface:      255 254 251;
+  --rgb-raised:       237 235 226;
+  --rgb-line:          28  30  27;
+  --rgb-text-primary:  28  30  27; /* ink */
+  --rgb-text-muted:    78  82  74;
+  --rgb-text-dim:     103 106  97;
+  --rgb-accent:        22  84  62; /* deep green */
+  --rgb-success:       22  84  62;
+  --rgb-warning:      138  84   8;
+  --rgb-danger:       163  42  34;
 }
 
-/* ─── Base resets ────────────────────────────────────────────────────────── */
 @layer base {
-  *, *::before, *::after { box-sizing: border-box; }
-
   html {
-    font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+    @apply font-sans bg-bg text-text-primary;
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    background-color: var(--color-bg);
-    color: var(--color-text-primary);
     scroll-behavior: smooth;
   }
 
-  body {
-    background-color: var(--color-bg);
-    /* Gentle violet bloom at top — visible on every page, not just the 3D one */
-    background-image: radial-gradient(
-      ellipse 90% 35% at 50% 0%,
-      rgb(var(--rgb-accent) / 0.06) 0%,
-      transparent 100%
-    );
-    color: var(--color-text-primary);
-    min-height: 100dvh;
-  }
+  h1, h2, h3 { @apply font-serif; text-wrap: balance; }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid rgb(var(--rgb-accent));
     outline-offset: 2px;
-    border-radius: 4px;
   }
 
-  ::-webkit-scrollbar        { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track  { background: transparent; }
-  ::-webkit-scrollbar-thumb  { background: var(--color-border); border-radius: 99px; }
-  ::-webkit-scrollbar-thumb:hover { background: var(--color-border-active); }
+  ::selection { background: rgb(var(--rgb-accent) / 0.18); }
 
-  ::selection {
-    background: var(--color-accent-muted);
-    color: var(--color-text-primary);
-  }
-}
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
 
-/* ─── Utilities ──────────────────────────────────────────────────────────── */
-@layer utilities {
-  .skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--color-surface) 25%,
-      var(--color-raised)  50%,
-      var(--color-surface) 75%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.6s ease-in-out infinite;
-  }
-
-  .glow-accent {
-    box-shadow: 0 0 0 1px var(--color-accent), 0 0 14px var(--color-accent-glow);
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 }
 
-@keyframes shimmer {
-  0%   { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+@layer components {
+  .page   { @apply mx-auto w-full max-w-5xl px-5 py-8 sm:px-10 sm:py-12; }
+  .prose-report { @apply font-serif text-[1.0625rem] leading-[1.65] max-w-[68ch] whitespace-pre-wrap; }
+  .field  {
+    @apply w-full rounded border border-border-active bg-bg-surface px-3 py-2.5 text-sm text-text-primary
+           placeholder:text-text-dim hover:border-text-dim focus:border-accent transition-colors;
+  }
+  .notice { @apply border-l-2 py-1 pl-4 text-sm; }
+  .link   { @apply text-accent underline underline-offset-4 decoration-accent/40 hover:decoration-accent; }
+  .skeleton { @apply animate-pulse rounded bg-raised; }
 }
