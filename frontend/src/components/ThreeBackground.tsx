@@ -38,7 +38,12 @@ export function ThreeBackground({ activated = false }: Props) {
     if (!mount) return;
 
     /* ── renderer ─────────────────────────────────────────────────────── */
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    } catch {
+      return; // no WebGL: the background is decorative, so don't take the page down
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.setClearColor(0x000000, 0);

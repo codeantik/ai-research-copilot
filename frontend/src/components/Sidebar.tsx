@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useMatch } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PlusIcon, ColumnsIcon, ClockIcon } from 'lucide-react';
@@ -13,7 +13,8 @@ interface Props {
 }
 
 export function Sidebar({ isOpen, onClose }: Props) {
-  const { id: activeId } = useParams<{ id: string }>();
+  // useParams is empty here: the sidebar renders outside the nested <Routes>
+  const activeId = useMatch('/sessions/:id')?.params.id;
   const location = useLocation();
   const prevPath = useRef(location.pathname);
 

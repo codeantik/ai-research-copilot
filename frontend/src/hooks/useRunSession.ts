@@ -19,12 +19,20 @@ export function useRunSession(sessionId: string) {
     setError(null);
     setRunState('streaming');
 
+    // A failed run still ends the HTTP stream normally, so the outcome is in the events.
+    let completed = false;
+    let failure = 'The connection closed before the run finished.';
     try {
       await api.streamRun(
         sessionId,
-        (evt) => setEvents((prev) => [...prev, evt]),
+        (evt) => {
+          if (evt.node === 'error') failure = evt.message;
+          if (evt.node === 'complete') completed = evt.status === 'complete';
+          setEvents((prev) => [...prev, evt]);
+        },
         controller.signal,
       );
+      if (!completed) throw new Error(failure);
       setRunState('done');
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
