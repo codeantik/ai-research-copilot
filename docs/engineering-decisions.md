@@ -68,7 +68,7 @@ Running log of non-obvious technical choices made during the build.
 
 ## 7. Frontend routing: sidebar-always layout with React Router v6
 
-**Decision:** A two-column layout (dark sidebar + main content). Session list lives in the sidebar and is always visible. Routes: `/new` for create, `/sessions/:id` for detail. `Navigate` redirects `/` to `/new`.
+**Decision:** A two-column layout (sidebar + main content). Session list lives in the sidebar and is always visible. Routes: `/new` for create, `/sessions/:id` for detail. `Navigate` redirects `/` to `/new`.
 
 **Alternative considered:** Separate full-page routes for list vs. create vs. detail (Gmail-like).
 
